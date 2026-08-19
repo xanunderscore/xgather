@@ -83,7 +83,7 @@ public unsafe class Overlay : Window
             {
                 ImGui.SameLine();
                 if (ImGuiComponents.IconButton(FontAwesomeIcon.BoxOpen))
-                    _auto.Start(new OccultTreasure(Svc.ClientState.TerritoryType));
+                    _auto.Start(new OccultTreasure(Svc.ClientState.TerritoryType, ImGui.IsKeyDown(ImGuiKey.LeftShift) || ImGui.IsKeyDown(ImGuiKey.RightShift)));
             }
 
             if (Svc.ClientState.TerritoryType == 1237)

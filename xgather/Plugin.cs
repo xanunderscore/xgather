@@ -93,7 +93,7 @@ public sealed class Plugin : IDalamudPlugin
             return;
         }
 
-        DoGatherItem(args, gfish.Value.Item.Value!, 999);
+        DoGatherItem(args, gfish.Value.Item.Value, 999);
     }
 
     private void OnCommand(string command, string args)

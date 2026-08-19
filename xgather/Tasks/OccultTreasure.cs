@@ -1,6 +1,7 @@
 using Dalamud.Bindings.ImGui;
 using Dalamud.Game.ClientState.Conditions;
 using Dalamud.Game.ClientState.Objects.Types;
+using Dalamud.Interface.Utility.Raii;
 using FFXIVClientStructs.FFXIV.Client.Game;
 using FFXIVClientStructs.FFXIV.Client.UI.Agent;
 using Lumina.Data.Files;
@@ -46,10 +47,12 @@ public class OccultTreasure : AutoTask
 
         [1346] = new(
             [
-                new("Black", 3, [0xC193E6, 0xC193DF, 0xC19401, 0xC19402, 0xC192A2, 0xC19292, 0xC19409, 0xC1940A, 0xC1940B, 0xC1940C, 0xC19454, 0xC19419, 0xC1941A, 0xC1941B, 0xC18F5B, 0xC1941C]),
-                new("Red", 2, [0xC192B8, 0xC18E93, 0xC192CB, 0xC193D7, 0xC19283, 0xC1944A, 0xC19266, 0xC18E90, 0xC1922B, 0xC192CD, 0xC193A2, 0xC1940E, 0xC18ECB, 0xC1940D, 0xC19410, 0xC1940F, 0xC19356]),
-                new("Blue", 1, [0xC19425, 0xC19169, 0xC191D7, 0xC190FC, 0xC1945E, 0xC193D9, 0xC18E96, 0xC193D8, 0xC193DE, 0xC193E0, 0xC193E3, 0xC19411, 0xC18EDD, 0xC19412, 0xC19413, 0xC19414, 0xC193E8, 0xC193ED, 0xC193F6, 0xC193FF, 0xC18E9A, 0xC19403, 0xC19400, 0xC19404, 0xC19415, 0xC18F06, 0xC19416, 0xC19417, 0xC19408, 0xC19418, 0xC19407]),
-                new("Green", 0, [0xC18FC2, 0xC19045, 0xC19089, 0xC190C0]),
+                new("Black", 0, [0xC18FC2, 0xC19089, 0xC19045, 0xC190C0, 0xC19169, 0xC191D7, 0xC1922B, 0xC18E90, 0xC19266, 0xC1944A, 0xC19283, 0xC193D7, 0xC192CB, 0xC18E93, 0xC192B8]),
+                new("Blue1", 2, [0xC193A2, 0xC192CD, 0xC19356, 0xC1940F, 0xC19410, 0xC1940E, 0xC18ECB, 0xC1940D]),
+                new("Blue2", 4, [0xC19407, 0xC19408, 0xC19418, 0xC19417, 0xC19416, 0xC18F06, 0xC19415, 0xC19404, 0xC19400, 0xC19403, 0xC19401, 0xC18E9A, 0xC193FF]),
+                new("Purple", 1, [0xC19425, 0xC190FC, 0xC193D8, 0xC18E96, 0xC193DE, 0xC193E0, 0xC193D9, 0xC1945E]),
+                new("Green", 3, [0xC193E6, 0xC193E3, 0xC19411, 0xC18EDD, 0xC19412, 0xC19413, 0xC19414, 0xC193E8, 0xC193F6, 0xC193ED, 0xC193DF]),
+                new("Red", 4, [0xC192A2, 0xC19402, 0xC19292, 0xC19409, 0xC1940A, 0xC1940B, 0xC1940C, 0xC19454, 0xC19419, 0xC1941A, 0xC1941B, 0xC18F5B, 0xC1941C])
             ],
             [
                 new(880, 258.5f, 880),
@@ -75,8 +78,14 @@ public class OccultTreasure : AutoTask
 
     public record struct Route(string Name, int StartAetheryte, List<uint> Coffers);
 
-    public OccultTreasure(uint territory)
+    int _startIndex = -1;
+    bool _waitSelect;
+    bool _cancel;
+
+    public OccultTreasure(uint territory, bool drawSelector)
     {
+        _waitSelect = drawSelector;
+
         currentZone = Zones[territory];
 
         var lvb = Svc.Data.GetFile<LgbFile>(currentZone.PlanMap) ?? throw new InvalidDataException("planmap is missing");
@@ -88,20 +97,44 @@ public class OccultTreasure : AutoTask
 
     protected override async Task Execute()
     {
-        foreach (var rte in currentZone.Routes.Skip(1))
+        using (BeginScope("RouteSelect"))
+        {
+            while (_waitSelect)
+            {
+                if (_cancel)
+                    return;
+
+                await NextFrame(10);
+            }
+        }
+
+        foreach (var rte in currentZone.Routes)
             await ExecuteRoute(rte);
     }
 
     private async Task ExecuteRoute(Route r)
     {
         var home = currentZone.Aetherytes[r.StartAetheryte];
-        var route = r.Coffers.Select(r => allCoffers[r]).ToList();
+        var route = r.Coffers.Select((r, i) => (i + 1, allCoffers[r])).ToList();
+        var isSkip = false;
+        if (_startIndex > 0)
+        {
+            if (_startIndex >= route.Count)
+            {
+                _startIndex -= route.Count;
+                return;
+            }
 
-        if (home.DistanceFromPlayer() > 30 && route[0].Position.DistanceFromPlayer() > 30)
+            route.RemoveRange(0, _startIndex);
+            isSkip = true;
+            _startIndex = -1;
+        }
+
+        if (!isSkip && home.DistanceFromPlayer() > 30 && route[0].Item2.Position.DistanceFromPlayer() > 30)
             await GoToAetheryte(r.StartAetheryte);
 
-        for (var startIndex = 0; startIndex < route.Count; startIndex++)
-            await Open(startIndex, route[startIndex], r.Name);
+        foreach (var (ix, coffer) in route)
+            await Open(ix, coffer, r.Name);
     }
 
     private async Task GoToAetheryte(int index)
@@ -157,24 +190,30 @@ public class OccultTreasure : AutoTask
     public const float MapX = 1200;
     public const float MapZ = 1200;
 
-    //public override void DrawDebug()
-    //{
-    //    if (_currentRoute != Route.None)
-    //        return;
+    public override void DrawDebug()
+    {
+        if (!_waitSelect)
+            return;
 
-    //    using var cum = ImRaii.Combo("Route", "-");
-    //    if (cum)
-    //    {
-    //        for (var c = Route.Green; c <= Route.Yellow; c++)
-    //        {
-    //            if (ImGui.Selectable(c.ToString()))
-    //            {
-    //                _currentRoute = c;
-    //                return;
-    //            }
-    //        }
-    //    }
-    //}
+        using var rte = ImRaii.Combo("Route", "-");
+        if (rte)
+        {
+            var j = 0;
+            foreach (var route in currentZone.Routes)
+                for (var i = 0; i < route.Coffers.Count; i++)
+                {
+                    if (ImGui.Selectable($"{route.Name} #{i + 1}"))
+                    {
+                        _startIndex = j;
+                        _waitSelect = false;
+                    }
+                    j++;
+                }
+        }
+
+        if (ImGui.Button("Cancel"))
+            _cancel = true;
+    }
 
     private readonly List<uint> selectedPath = [];
 
