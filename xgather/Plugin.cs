@@ -1,4 +1,6 @@
-using Dalamud.Game.Command;
+using Autofac;
+using DalaMock.Host.Hosting;
+using DalaMock.Shared.Extensions;
 using Dalamud.Game.Text.SeStringHandling;
 using Dalamud.Game.Text.SeStringHandling.Payloads;
 using Dalamud.Interface.Windowing;
@@ -7,9 +9,12 @@ using Dalamud.Plugin.Ipc.Exceptions;
 using Dalamud.Plugin.Services;
 using Lumina.Excel.Sheets;
 using Lumina.Extensions;
+using Microsoft.Extensions.DependencyInjection;
 using System;
 using System.Linq;
 using System.Text.RegularExpressions;
+using xgather.GameData;
+using xgather.Services;
 using xgather.Tasks;
 using xgather.Tasks.Gather;
 using xgather.UI;
@@ -17,7 +22,7 @@ using xgather.UI.Windows;
 
 namespace xgather;
 
-public sealed class Plugin : IDalamudPlugin
+public class Plugin(IDalamudPluginInterface dalamud) : HostedPlugin(dalamud)
 {
     public string Name => "xgather";
 
@@ -31,8 +36,9 @@ public sealed class Plugin : IDalamudPlugin
     public bool RecordMode { get; set; } = false;
     private readonly Debug? Debug;
 
-    public Plugin(IDalamudPluginInterface pluginInterface, ICommandManager commandManager)
-    {
+    /*
+public Plugin(IDalamudPluginInterface pluginInterface, ICommandManager commandManager)
+{
         Svc.Init(this, pluginInterface);
 
         _auto = new();
@@ -54,6 +60,28 @@ public sealed class Plugin : IDalamudPlugin
         Svc.PluginInterface.UiBuilder.OpenMainUi += () => Overlay.IsOpen = true;
         Svc.Framework.Update += Tick;
     }
+        */
+
+    public override HostedPluginOptions ConfigureOptions() => new() { UseMediatorService = true };
+
+    public override void ConfigureContainer(ContainerBuilder containerBuilder)
+    {
+        containerBuilder.RegisterSingletonSelfAndInterfaces<AlertService>();
+        containerBuilder.RegisterSingletonSelfAndInterfaces<AutomationService>();
+        containerBuilder.RegisterSingletonSelfAndInterfaces<CommandService>();
+        containerBuilder.RegisterSingletonSelfAndInterfaces<RecordingService>();
+        containerBuilder.RegisterSingletonSelfAndInterfaces<WindowService>();
+        
+        containerBuilder.RegisterSingletonSelf<ItemDatabaseManager>();
+        containerBuilder.Register(ctx => ctx.Resolve<ItemDatabaseManager>().OpenOrCreate()).AsSelf().SingleInstance();
+
+        containerBuilder.RegisterType<MainWindow>().AsSelf().As<Window>();
+        containerBuilder.RegisterType<Overlay>().AsSelf().As<Window>();
+
+        containerBuilder.Register<Configuration>(_ => dalamud.GetPluginConfig() as Configuration ?? new() ).AsSelf().SingleInstance();
+    }
+
+    public override void ConfigureServices(IServiceCollection serviceCollection) { }
 
     public void Dispose()
     {
@@ -177,7 +205,7 @@ public sealed class Plugin : IDalamudPlugin
         WindowSystem.Draw();
     }
 
-    private unsafe void Tick(IFramework framework)
+    private void Tick(IFramework framework)
     {
         if (RecordMode)
             foreach (

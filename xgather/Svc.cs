@@ -63,7 +63,7 @@ public class Svc
 
     public static void OnDispose()
     {
-        Config.Save();
+        PluginInterface.SavePluginConfig(Config);
         ItemDBM.Save(ItemDB);
     }
 

@@ -3,4 +3,20 @@
     <ItemGroup>
         <EmbeddedResource Include="resources/*.json" />
     </ItemGroup>
+
+    <PropertyGroup Condition="'$(Configuration)' == 'Debug'">
+        <OutputType>Exe</OutputType>
+    </PropertyGroup>
+
+    <ItemGroup Condition="'$(Configuration)' == 'Debug'">
+        <AssemblyAttribute Include="DalamudLibPath">
+            <_Parameter1>$(DalamudLibPath)</_Parameter1>
+        </AssemblyAttribute>
+        <PackageReference Include="DalaMock.Core" Version="6.1.8" />
+    </ItemGroup>
+    
+    <ItemGroup>
+      <PackageReference Include="DalaMock.Host" Version="6.1.6" />
+      <PackageReference Include="DalaMock.Shared" Version="6.1.2" />
+    </ItemGroup>
 </Project>

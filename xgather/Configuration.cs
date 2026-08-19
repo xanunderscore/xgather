@@ -87,9 +87,4 @@ public class Configuration : IPluginConfiguration
     public RouteId SelectedRoute = -1;
 
     public int Version { get; set; } = 0;
-
-    public void Save()
-    {
-        Svc.PluginInterface.SavePluginConfig(this);
-    }
 }

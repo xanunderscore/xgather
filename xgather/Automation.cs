@@ -230,7 +230,7 @@ public abstract class AutoTask
 
         using (new OnDispose(NavStop))
         {
-        nav_start:
+            nav_start:
             ErrorIf(navRetries > 1000, "too many retries, giving up");
 
             ErrorIf(!PathfindAndMoveTo(destination, fly), "Failed to start pathfind");
@@ -388,7 +388,7 @@ public sealed class Automation : IDisposable
         _yesAlreadyBlock?.Remove("xgather");
     }
 
-    // if any other task is running, it's cancelled
+    // if any other task is running, it's canceled
     public void Start(AutoTask task)
     {
         if (_yesAlreadyBlock == null)
@@ -396,7 +396,7 @@ public sealed class Automation : IDisposable
         Stop();
         CurrentTask = task;
         _yesAlreadyBlock?.Add("xgather");
-        task.Run((exc) =>
+        task.Run(exc =>
         {
             _yesAlreadyBlock?.Remove("xgather");
             LastError = exc;
