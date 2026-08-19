@@ -50,12 +50,12 @@ public class Svc
         IsInitialized = true;
         pi.Create<Svc>();
 
-        ItemDBM = new ItemDatabaseManager(pi);
+        // ItemDBM = new ItemDatabaseManager(pi);
 
         if (IsDev)
             Data.GameData.Options.PanicOnSheetChecksumMismatch = false;
 
-        ItemDB = /* IsDev ? ItemDBM.Create() : */ ItemDBM.OpenOrCreate();
+        // ItemDB = /* IsDev ? ItemDBM.Create() : */ ItemDBM.OpenOrCreate();
 
         Config = pi.GetPluginConfig() as Configuration ?? new Configuration();
         Plugin = plugin;

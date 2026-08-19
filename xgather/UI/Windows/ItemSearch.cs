@@ -4,14 +4,16 @@ using Dalamud.Interface.Utility.Raii;
 using Lumina.Excel.Sheets;
 using System.Collections.Generic;
 using System.Linq;
+using xgather.Services;
 using xgather.Tasks.Gather;
 
 namespace xgather.UI.Windows;
 
-internal class ItemSearch(Automation auto, string initialSearchText)
+internal class ItemSearch(string initialSearchText, AutomationService automationService, ItemService itemService)
 {
+    public delegate ItemSearch Factory(string initialSearchText);
+    
     private string _searchText = initialSearchText;
-    private readonly Automation _auto = auto;
 
     public void Draw()
     {
@@ -27,7 +29,7 @@ internal class ItemSearch(Automation auto, string initialSearchText)
 
         if (_searchText.Length >= 3)
         {
-            foreach ((var itemId, var groups) in Svc.ItemDB.EnumerateItems())
+            foreach ((var itemId, var groups) in itemService.EnumerateItems())
             {
                 if (itemId >= 2000000)
                 {
@@ -45,7 +47,7 @@ internal class ItemSearch(Automation auto, string initialSearchText)
         ImGui.EndTable();
     }
 
-    private void ItemRow(uint rowId, uint iconId, Lumina.Text.ReadOnly.ReadOnlySeString name, List<GameData.GatheringPointBase> routes)
+    private void ItemRow(uint rowId, uint iconId, Lumina.Text.ReadOnly.ReadOnlySeString name, List<Services.GatheringPointBase> routes)
     {
         if (!name.ToString().Contains(_searchText, System.StringComparison.InvariantCultureIgnoreCase))
             return;
@@ -64,7 +66,7 @@ internal class ItemSearch(Automation auto, string initialSearchText)
         using (ImRaii.Disabled(routes.Count == 0))
         {
             if (ImGuiComponents.IconButton((int)rowId, Dalamud.Interface.FontAwesomeIcon.Play))
-                _auto.Start(new OneItem(rowId, 999));
+                automationService.Start(new OneItem(rowId, 999));
         }
         if (routes.Count == 0 && ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled))
             ImGui.SetTooltip("This item has no valid zone associated with it.");

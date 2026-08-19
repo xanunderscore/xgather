@@ -21,7 +21,7 @@ namespace xgather.Services;
 public record OpenWindow(Type WindowType) : MessageBase;
 public record ToggleWindow(Type WindowType) : MessageBase;
 
-internal class CommandService(ILogger<DisposableMediatorSubscriberBase> logger, MediatorService mediator, ICommandManager commandManager, AutomationService automation, IDataManager dataManager, IPluginLog pluginLog, AlertService alerts) : DisposableMediatorSubscriberBase(logger, mediator), IHostedService
+internal class CommandService(ILogger<DisposableMediatorSubscriberBase> logger, MediatorService mediator, ICommandManager commandManager, AutomationService automation, IDataManager dataManager, IPluginLog pluginLog, AlertService alerts, ItemService itemService) : DisposableMediatorSubscriberBase(logger, mediator), IHostedService
 {
     public Task StartAsync(CancellationToken cancellationToken)
     {
@@ -108,7 +108,7 @@ internal class CommandService(ILogger<DisposableMediatorSubscriberBase> logger, 
 
     private void DoGatherItem(string args, Item it, uint quantity)
     {
-        foreach (var _ in Svc.ItemDB.GetGatherPointGroupsForItem(it.RowId))
+        foreach (var _ in itemService.GetGatherPointGroupsForItem(it.RowId))
         {
             var msg = new SeString()
                       .Append("Identified ")

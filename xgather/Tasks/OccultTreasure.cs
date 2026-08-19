@@ -2,6 +2,8 @@ using Dalamud.Bindings.ImGui;
 using Dalamud.Game.ClientState.Conditions;
 using Dalamud.Game.ClientState.Objects.Types;
 using Dalamud.Interface.Utility.Raii;
+using Dalamud.Plugin;
+using Dalamud.Plugin.Services;
 using FFXIVClientStructs.FFXIV.Client.Game;
 using FFXIVClientStructs.FFXIV.Client.UI.Agent;
 using Lumina.Data.Files;
@@ -82,7 +84,9 @@ public class OccultTreasure : AutoTask
     bool _waitSelect;
     bool _cancel;
 
-    public OccultTreasure(uint territory, bool drawSelector)
+    public delegate OccultTreasure Factory(uint territory, bool drawSelector);
+
+    public OccultTreasure(uint territory, bool drawSelector, IFramework framework, IPluginLog pluginLog, IDalamudPluginInterface dalamudPluginInterface, IClientState clientState, ICondition conditionFlags, IObjectTable objectTable) : base(framework, pluginLog, dalamudPluginInterface, clientState, conditionFlags, objectTable)
     {
         _waitSelect = drawSelector;
 

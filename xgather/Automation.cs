@@ -1,5 +1,8 @@
 using Dalamud.Game.ClientState.Conditions;
+using Dalamud.Game.ClientState.Objects.SubKinds;
+using Dalamud.Plugin;
 using Dalamud.Plugin.Ipc;
+using Dalamud.Plugin.Services;
 using FFXIVClientStructs.FFXIV.Client.Game;
 using FFXIVClientStructs.FFXIV.Client.Game.UI;
 using FFXIVClientStructs.FFXIV.Client.UI.Misc;
@@ -20,8 +23,11 @@ namespace xgather;
 // all tasks are cancellable, and all continuations are executed on the main thread (in framework update)
 // tasks also support progress reporting
 // note: it's assumed that any created task will be executed (either by calling Run directly or by passing to Automation.Start)
-public abstract class AutoTask
+public abstract class AutoTask(IFramework framework, IPluginLog pluginLog, IDalamudPluginInterface dalamudPluginInterface, IClientState clientState, ICondition conditionFlags, IObjectTable objectTable)
 {
+    protected readonly ICondition Condition = conditionFlags;
+    protected IPlayerCharacter? LocalPlayer => objectTable.LocalPlayer;
+    
     // debug context scope
     protected readonly struct DebugContext : IDisposable
     {
@@ -59,12 +65,12 @@ public abstract class AutoTask
 
     public void Run(Action<AggregateException?> completed)
     {
-        Svc.Framework.Run(async () =>
+        framework.Run(async () =>
         {
             var task = Execute();
-            await task.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing); // we don't really care about cancelation...
+            await task.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing); // we don't really care about cancellation...
             if (task.IsFaulted)
-                Svc.Log.Warning($"Task ended with error: {task.Exception}");
+                pluginLog.Warning($"Task ended with error: {task.Exception}");
             completed(task.Exception);
             cts.Dispose();
         }, cts.Token);
@@ -92,7 +98,7 @@ public abstract class AutoTask
     protected CancellationToken CancelToken => cts.Token;
 
     // wait for a few frames
-    protected Task NextFrame(int numFramesToWait = 1) => Svc.Framework.DelayTicks(numFramesToWait, cts.Token);
+    protected Task NextFrame(int numFramesToWait = 1) => framework.DelayTicks(numFramesToWait, cts.Token);
 
     // wait until condition function returns false, checking once every N frames
     protected async Task WaitWhile(Func<bool> condition, string scopeName, int checkFrequency = 10)
@@ -107,7 +113,7 @@ public abstract class AutoTask
 
     protected async Task WaitUntil(Func<bool> condition, string scopeName, int checkFrequency = 10) => await WaitWhile(() => !condition(), scopeName, checkFrequency);
 
-    protected void Log(string message) => Svc.Log.Debug($"[{GetType().Name}] [{string.Join(" > ", debugContext)}] {message}");
+    protected void Log(string message) => pluginLog.Debug($"[{GetType().Name}] [{string.Join(" > ", debugContext)}] {message}");
 
     // start a new debug context; should be disposed, so usually should be assigned to RAII variable
     protected DebugContext BeginScope(string name) => new(this, name);
@@ -127,13 +133,13 @@ public abstract class AutoTask
             Error(message);
     }
 
-    private readonly ICallGateSubscriber<float> _navBuildProgress = Svc.PluginInterface.GetIpcSubscriber<float>("vnavmesh.Nav.BuildProgress");
-    private readonly ICallGateSubscriber<bool> _navIsReady = Svc.PluginInterface.GetIpcSubscriber<bool>("vnavmesh.Nav.IsReady");
-    private readonly ICallGateSubscriber<Vector3, bool, bool> _navPathfindAndMoveTo = Svc.PluginInterface.GetIpcSubscriber<Vector3, bool, bool>("vnavmesh.SimpleMove.PathfindAndMoveTo");
-    private readonly ICallGateSubscriber<List<Vector3>, bool, object> _navPathMoveTo = Svc.PluginInterface.GetIpcSubscriber<List<Vector3>, bool, object>("vnavmesh.Path.MoveTo");
-    private readonly ICallGateSubscriber<bool> _navPathfindInProgress = Svc.PluginInterface.GetIpcSubscriber<bool>("vnavmesh.SimpleMove.PathfindInProgress");
-    private readonly ICallGateSubscriber<object> _navStop = Svc.PluginInterface.GetIpcSubscriber<object>("vnavmesh.Path.Stop");
-    private readonly ICallGateSubscriber<bool> _navPathIsRunning = Svc.PluginInterface.GetIpcSubscriber<bool>("vnavmesh.Path.IsRunning");
+    private readonly ICallGateSubscriber<float> _navBuildProgress = dalamudPluginInterface.GetIpcSubscriber<float>("vnavmesh.Nav.BuildProgress");
+    private readonly ICallGateSubscriber<bool> _navIsReady = dalamudPluginInterface.GetIpcSubscriber<bool>("vnavmesh.Nav.IsReady");
+    private readonly ICallGateSubscriber<Vector3, bool, bool> _navPathfindAndMoveTo = dalamudPluginInterface.GetIpcSubscriber<Vector3, bool, bool>("vnavmesh.SimpleMove.PathfindAndMoveTo");
+    private readonly ICallGateSubscriber<List<Vector3>, bool, object> _navPathMoveTo = dalamudPluginInterface.GetIpcSubscriber<List<Vector3>, bool, object>("vnavmesh.Path.MoveTo");
+    private readonly ICallGateSubscriber<bool> _navPathfindInProgress = dalamudPluginInterface.GetIpcSubscriber<bool>("vnavmesh.SimpleMove.PathfindInProgress");
+    private readonly ICallGateSubscriber<object> _navStop = dalamudPluginInterface.GetIpcSubscriber<object>("vnavmesh.Path.Stop");
+    private readonly ICallGateSubscriber<bool> _navPathIsRunning = dalamudPluginInterface.GetIpcSubscriber<bool>("vnavmesh.Path.IsRunning");
 
     protected bool NavIsReady() => _navIsReady.InvokeFunc();
     protected float NavBuildProgress() => _navBuildProgress.InvokeFunc();
@@ -156,7 +162,7 @@ public abstract class AutoTask
 
     protected async Task TeleportToZone(uint territoryId, Vector3 destination, bool force = false)
     {
-        var currentZone = Svc.ClientState.TerritoryType;
+        var currentZone = clientState.TerritoryType;
         var goalZone = territoryId;
         if (!force && (goalZone == currentZone || (goalZone == 901 && currentZone == 939)))
             return;
@@ -174,7 +180,7 @@ public abstract class AutoTask
             success = UIState.Instance()->Telepo.Teleport(closest.GameAetheryte.RowId, 0);
         }
         ErrorIf(!success, $"Failed to teleport to {closest.GameAetheryte.RowId}");
-        await WaitFlipflop(() => Svc.Condition[ConditionFlag.BetweenAreas], "Teleport");
+        await WaitFlipflop(() => Condition[ConditionFlag.BetweenAreas], "Teleport");
     }
 
     protected async Task WaitNavmesh()
@@ -241,7 +247,7 @@ public abstract class AutoTask
             while ((stopReason = shouldStop()) == InterruptReason.None)
             {
                 // if grounded, we can dismount before reaching the target to save some time waiting for the dismount animation
-                if (dismount && Svc.Condition[ConditionFlag.Mounted] && !Svc.Condition[ConditionFlag.InFlight] && Util.PlayerInRange(destination, tolerance + 9))
+                if (dismount && Condition[ConditionFlag.Mounted] && !Condition[ConditionFlag.InFlight] && Util.PlayerInRange(destination, tolerance + 9))
                 {
                     await Dismount();
                     dismount = false;
@@ -265,7 +271,7 @@ public abstract class AutoTask
     protected async Task<Vector3> PointOnFloor(Vector3 destination, float radius)
     {
         await WaitNavmesh();
-        var adj = destination - (Vector3.Normalize(destination - (Svc.Player?.Position ?? default)) * radius);
+        var adj = destination - (Vector3.Normalize(destination - (objectTable.LocalPlayer?.Position ?? default)) * radius);
         var point = IPCHelper.PointOnFloor(adj with { Y = 1024 }, false, radius);
         ErrorIf(point == null, $"Unable to find point near {destination}");
         return point.Value;
@@ -274,34 +280,34 @@ public abstract class AutoTask
     protected async Task Mount()
     {
         using var scope = BeginScope("Mount");
-        if (Svc.Condition[ConditionFlag.Mounted])
+        if (Condition[ConditionFlag.Mounted])
             return;
 
         await WaitWhile(Util.PlayerIsBusy, "MountBusy");
         ErrorIf(Util.GetActionStatus(ActionType.GeneralAction, 9) != 0, "Mount unavailable here");
         Util.UseAction(ActionType.GeneralAction, 9);
-        await WaitWhile(() => !Svc.Condition[ConditionFlag.Mounted], "Mounting");
-        ErrorIf(!Svc.Condition[ConditionFlag.Mounted], "Failed to mount");
+        await WaitWhile(() => !Condition[ConditionFlag.Mounted], "Mounting");
+        ErrorIf(!Condition[ConditionFlag.Mounted], "Failed to mount");
     }
 
     protected async Task Dismount()
     {
         using var scope = BeginScope("Dismount");
-        if (!Svc.Condition[ConditionFlag.Mounted])
+        if (!Condition[ConditionFlag.Mounted])
             return;
 
-        if (Svc.Condition[ConditionFlag.InFlight])
+        if (Condition[ConditionFlag.InFlight])
         {
             Util.UseAction(ActionType.GeneralAction, 23);
-            await WaitWhile(() => Svc.Condition[ConditionFlag.InFlight], "WaitingToLand");
+            await WaitWhile(() => Condition[ConditionFlag.InFlight], "WaitingToLand");
         }
-        if (Svc.Condition[ConditionFlag.Mounted] && !Svc.Condition[ConditionFlag.InFlight])
+        if (Condition[ConditionFlag.Mounted] && !Condition[ConditionFlag.InFlight])
         {
             Util.UseAction(ActionType.GeneralAction, 23);
-            await WaitWhile(() => Svc.Condition[ConditionFlag.Mounted], "WaitingToDismount");
+            await WaitWhile(() => Condition[ConditionFlag.Mounted], "WaitingToDismount");
         }
         await WaitWhile(() => Util.PlayerIsFalling, "WaitingToLand2");
-        ErrorIf(Svc.Condition[ConditionFlag.Mounted], "Failed to dismount");
+        ErrorIf(Condition[ConditionFlag.Mounted], "Failed to dismount");
     }
 
     protected async Task ChangeClass(GatherClass cls)
@@ -316,7 +322,7 @@ public abstract class AutoTask
     {
         using var scope = BeginScope("Gearset");
 
-        if (Svc.Player?.ClassJob is not { } current)
+        if (objectTable.LocalPlayer?.ClassJob is not { } current)
             return;
 
         if (current.RowId == desired.RowId)
@@ -340,7 +346,7 @@ public abstract class AutoTask
         }
         ErrorIf(!equipped, $"No gearset found for {desired.Name}");
 
-        await WaitWhile(() => Svc.Player?.ClassJob.RowId != desired.RowId, "WaitEquip");
+        await WaitWhile(() => objectTable.LocalPlayer?.ClassJob.RowId != desired.RowId, "WaitEquip");
     }
 
     protected async Task UseCollectorsGlove()
@@ -364,45 +370,5 @@ public abstract class AutoTask
         {
             Util.GetAddonByName("SelectYesno")->FireCallbackInt(0);
         }
-    }
-}
-
-// utility that allows concurrently executing only one task; starting a new task if one is already in progress automatically cancels olds one
-public sealed class Automation : IDisposable
-{
-    public AutoTask? CurrentTask { get; private set; }
-    public AggregateException? LastError { get; private set; }
-
-    public bool Running => CurrentTask != null;
-
-    public void Dispose() => Stop();
-
-    private HashSet<string>? _yesAlreadyBlock;
-
-    // stop executing any running task
-    // this requires tasks to cooperate by checking the token
-    public void Stop()
-    {
-        CurrentTask?.Cancel();
-        CurrentTask = null;
-        _yesAlreadyBlock?.Remove("xgather");
-    }
-
-    // if any other task is running, it's canceled
-    public void Start(AutoTask task)
-    {
-        if (_yesAlreadyBlock == null)
-            Svc.PluginInterface.TryGetData("YesAlready.StopRequests", out _yesAlreadyBlock);
-        Stop();
-        CurrentTask = task;
-        _yesAlreadyBlock?.Add("xgather");
-        task.Run(exc =>
-        {
-            _yesAlreadyBlock?.Remove("xgather");
-            LastError = exc;
-            if (CurrentTask == task)
-                CurrentTask = null;
-            // else: some other task is now executing
-        });
     }
 }

@@ -7,10 +7,11 @@ using Dalamud.Bindings.ImGui;
 using Lumina.Excel.Sheets;
 using System;
 using System.Numerics;
+using xgather.Services;
 
 namespace xgather.UI.Windows;
 
-internal class Lists
+internal class Lists(ItemService itemService)
 {
     private int selectedList = -1;
     private string newItemInput = "";
@@ -147,7 +148,7 @@ internal class Lists
 
             if (newItemInput.Length >= 3)
             {
-                foreach (var (itemId, _) in Svc.ItemDB.ItemIdGroupLookup)
+                foreach (var (itemId, _) in itemService.ItemDatabase.ItemIdGroupLookup)
                 {
                     var it = Svc.ExcelRow<Item>(itemId);
 

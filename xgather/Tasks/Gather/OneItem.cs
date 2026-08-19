@@ -1,6 +1,8 @@
 using Dalamud.Game.ClientState.Conditions;
 using Dalamud.Game.ClientState.Objects.Enums;
 using Dalamud.Game.ClientState.Objects.Types;
+using Dalamud.Plugin;
+using Dalamud.Plugin.Services;
 using System;
 using System.Linq;
 using System.Numerics;
@@ -19,7 +21,9 @@ public class OneItem : GatherBase
     private readonly bool IsCollectable;
     private readonly bool IsFishing;
 
-    public OneItem(uint itemId, uint quantity)
+    public delegate OneItem Factory(uint itemId, uint quantity);
+
+    public OneItem(uint itemId, uint quantity, IFramework framework, IPluginLog pluginLog, IDalamudPluginInterface dalamudPluginInterface, IClientState clientState, ICondition conditionFlags, IObjectTable objectTable) : base(framework, pluginLog, dalamudPluginInterface, clientState, conditionFlags, objectTable)
     {
         this.itemId = itemId;
         this.quantity = quantity + (uint)Util.GetQuantityOwned(itemId);

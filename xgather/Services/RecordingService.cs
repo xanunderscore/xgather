@@ -7,7 +7,7 @@ using System.Threading.Tasks;
 using xgather.GameData;
 namespace xgather.Services;
 
-public class RecordingService(IFramework framework, IObjectTable objectTable, ItemDatabase itemDatabase) : IHostedService
+public class RecordingService(IFramework framework, IObjectTable objectTable, ItemService itemService) : IHostedService
 {
     public bool Enabled = false;
 
@@ -25,7 +25,7 @@ public class RecordingService(IFramework framework, IObjectTable objectTable, It
     private void Tick(IFramework framework1)
     {
         if (Enabled)
-            foreach(var obj in objectTable.Where(x => x.ObjectKind == ObjectKind.GatheringPoint))
-                itemDatabase.RecordPosition(obj);
+            foreach (var obj in objectTable.Where(x => x.ObjectKind == ObjectKind.GatheringPoint))
+                itemService.RecordObject(obj);
     }
 }

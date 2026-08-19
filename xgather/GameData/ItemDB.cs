@@ -1,5 +1,6 @@
 using Dalamud.Game.ClientState.Objects.Types;
 using Dalamud.Plugin;
+using Dalamud.Plugin.Services;
 using Newtonsoft.Json;
 using System.Collections.Generic;
 using System.IO;
@@ -13,10 +14,10 @@ using ItemId = uint;
 
 namespace xgather.GameData;
 
-internal class ItemDatabaseManager(IDalamudPluginInterface pluginInterface)
+internal class ItemDatabaseManager(IDalamudPluginInterface pluginInterface, IDataManager dataManager, IPluginLog pluginLog)
 {
     private readonly IDalamudPluginInterface _plugin = pluginInterface;
-    private readonly string _gameVersion = File.ReadAllText("ffxivgame.ver");
+    private readonly string _gameVersion = dataManager.GameData.Repositories["ffxiv"].Version;
 
     private string GetDatabaseFile()
     {
@@ -47,7 +48,7 @@ internal class ItemDatabaseManager(IDalamudPluginInterface pluginInterface)
 
     public ItemDatabase Create()
     {
-        var db = new ItemDatabase();
+        var db = new ItemDatabase(dataManager, pluginLog);
         db.FillFromGameData();
         Save(db);
         return db;
@@ -82,6 +83,13 @@ public record class IslandGatherPoint(
     Vector3 Position
 );
 
+public record ItemDatabase(IDataManager dataManager, IPluginLog pluginLog)
+{
+    public void FillFromGameData() {}
+    public void Initialize() {}
+}
+
+/*
 public class ItemDatabase
 {
     public readonly Dictionary<BaseId, GatheringPointBase> Groups = [];
@@ -146,7 +154,7 @@ public class ItemDatabase
                 if (grp.IsValid)
                     yield return grp;
                 else
-                    Svc.Log.Debug($"skipping invalid group {grp.Row}");
+                    PluginLog.Debug($"skipping invalid group {grp.Row}");
             }
         }
     }
@@ -176,20 +184,23 @@ public class ItemDatabase
         FillNodesFromGameData();
     }
 
-    private void FillNodesFromGameData()
+    private void FillNodesFromGameData(IDataManager dataManager)
     {
-        var allPoints = Svc.ExcelSheet<Lumina.Excel.Sheets.GatheringPoint>();
+        var allPoints = dataManager.GetExcelSheet<Lumina.Excel.Sheets.GatheringPoint>();
+        var baseSheet = dataManager.GetExcelSheet<Lumina.Excel.Sheets.GatheringPointBase>();
+        var exportedSheet = dataManager.GetExcelSheet<Lumina.Excel.Sheets.ExportedGatheringPoint>();
+        
         foreach (var group in allPoints.GroupBy(gp => gp.GatheringPointBase.RowId))
         {
             // empty rows
             if (group.Key == 0)
                 continue;
 
-            var groupLumina = Svc.ExcelRow<Lumina.Excel.Sheets.GatheringPointBase>(group.Key);
+            var groupLumina = baseSheet.GetRow(group.Key);
 
             var tt = group.First().TerritoryType;
 
-            var exportedGroup = Svc.ExcelRowMaybe<Lumina.Excel.Sheets.ExportedGatheringPoint>(group.Key);
+            var exportedGroup = exportedSheet.GetRowOrDefault(group.Key);
 
             var realItemIds = new List<uint>();
 
@@ -203,7 +214,7 @@ public class ItemDatabase
                 else if (item.TryGetValue<Lumina.Excel.Sheets.SpearfishingItem>(out var s))
                     realItemIds.Add(s.Item.RowId);
                 else
-                    Svc.Log.Warning($"group {group.Key}: can't find a real item corresponding with {s.Item.RowId}");
+                    PluginLog.Warning($"group {group.Key}: can't find a real item corresponding with {s.Item.RowId}");
             }
 
             foreach (var item in realItemIds)
@@ -240,7 +251,7 @@ public class ItemDatabase
         var resource = Assembly.GetExecutingAssembly().GetManifestResourceStream("xgather.resources.islandObjects.json");
         if (resource == null)
         {
-            Svc.Log.Error("Unable to load islandObjects resource, island objects will not be gathered");
+            PluginLog.Error("Unable to load islandObjects resource, island objects will not be gathered");
             return;
         }
 
@@ -250,7 +261,7 @@ public class ItemDatabase
         {
             if (_unwantedIslandNodes.Contains(v.LayoutId))
             {
-                Svc.Log.Debug($"skipping {v.LayoutId:X} {v.Name} because it has been blacklisted");
+                PluginLog.Debug($"skipping {v.LayoutId:X} {v.Name} because it has been blacklisted");
                 continue;
             }
 
@@ -260,3 +271,4 @@ public class ItemDatabase
         }
     }
 }
+*/

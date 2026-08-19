@@ -1,4 +1,6 @@
 using Dalamud.Game.ClientState.Conditions;
+using Dalamud.Plugin;
+using Dalamud.Plugin.Services;
 using FFXIVClientStructs.FFXIV.Client.UI;
 using FFXIVClientStructs.FFXIV.Client.UI.Agent;
 using System;
@@ -8,12 +10,12 @@ using xgather.Utils;
 
 namespace xgather.Tasks.Gather;
 
-public abstract class GatherBase : AutoTask
+public abstract class GatherBase(IFramework framework, IPluginLog pluginLog, IDalamudPluginInterface dalamudPluginInterface, IClientState clientState, ICondition conditionFlags, IObjectTable objectTable) : AutoTask(framework, pluginLog, dalamudPluginInterface, clientState, conditionFlags, objectTable)
 {
     protected async Task<Vector2> Survey()
     {
         using var _ = BeginScope("Survey");
-        var (actionId, statusId) = Svc.Player?.ClassJob.RowId switch
+        var (actionId, statusId) = LocalPlayer?.ClassJob.RowId switch
         {
             16 => (228, 234),
             17 => (211, 233),
@@ -45,7 +47,7 @@ public abstract class GatherBase : AutoTask
         var iid = getItem();
 
         var iters = 0;
-        while (Svc.Condition[ConditionFlag.Gathering])
+        while (Condition[ConditionFlag.Gathering])
         {
             ErrorIf(iters++ > 100000, "too many iterations");
             if (Util.GatheringIntegrityLeft() == 0)
@@ -64,13 +66,13 @@ public abstract class GatherBase : AutoTask
                 Util.GatheringSelectItem(iid);
             else
                 Util.UseAction((uint)aid, 0xE0000000);
-            await WaitFlipflop(() => Svc.Condition[ConditionFlag.ExecutingGatheringAction], "Gather");
+            await WaitFlipflop(() => Condition[ConditionFlag.ExecutingGatheringAction], "Gather");
         }
     }
 
     private GatheringAction NextTimedAction()
     {
-        var gp = Svc.Player?.CurrentGp ?? 0;
+        var gp = LocalPlayer?.CurrentGp ?? 0;
 
         var haveGift = Util.PlayerHasStatus(StatusID.GiftOfLandII);
         var haveBY = Util.PlayerHasStatus(StatusID.YieldUpII);
@@ -98,7 +100,7 @@ public abstract class GatherBase : AutoTask
     {
         await WaitWhile(() => !Util.IsGatheringAddonReady(), "GatherStart");
 
-        while (Svc.Condition[ConditionFlag.Gathering])
+        while (Condition[ConditionFlag.Gathering])
         {
             if (Util.GatheringIntegrityLeft() == 0)
             {
@@ -111,7 +113,7 @@ public abstract class GatherBase : AutoTask
                 Util.GatheringSelectFirst();
             else
                 Util.GatheringSelectItem(itemId.Value);
-            await WaitWhile(() => Svc.Condition[ConditionFlag.ExecutingGatheringAction], "GatherItemFinish");
+            await WaitWhile(() => Condition[ConditionFlag.ExecutingGatheringAction], "GatherItemFinish");
         }
     }
 
@@ -139,7 +141,7 @@ public abstract class GatherBase : AutoTask
         await WaitWhile(() => !Util.IsGatheringAddonReady(), "GatherStart");
 
         var iters = 0;
-        while (Svc.Condition[ConditionFlag.Gathering])
+        while (Condition[ConditionFlag.Gathering])
         {
             ErrorIf(iters++ > 100000, "too many iterations");
             if (Util.GatheringIntegrityLeft() == 0)
@@ -175,7 +177,7 @@ public abstract class GatherBase : AutoTask
         if (status.IntegrityCur == 0)
             return GatheringAction.None;
 
-        var gp = Svc.Player?.CurrentGp ?? 0;
+        var gp = LocalPlayer?.CurrentGp ?? 0;
 
         // if max quality, start collecting (TODO: we actually want maximum collectability for some items even though the third breakpoint is lower than 1000)
         if (status.QualityCur >= status.Breakpoint3)
@@ -202,14 +204,14 @@ public abstract class GatherBase : AutoTask
 
     private async Task UseGatheringAction(uint id)
     {
-        Util.UseAction(id, Svc.Player?.TargetObjectId ?? 0xE0000000);
-        await WaitWhile(() => !Svc.Condition[ConditionFlag.ExecutingGatheringAction], "ActionStart");
+        Util.UseAction(id, LocalPlayer?.TargetObjectId ?? 0xE0000000);
+        await WaitWhile(() => !Condition[ConditionFlag.ExecutingGatheringAction], "ActionStart");
         await WaitWhile(() =>
         {
-            if (!Svc.Condition[ConditionFlag.Gathering])
+            if (!Condition[ConditionFlag.Gathering])
                 return false;
 
-            if (Svc.Condition[ConditionFlag.ExecutingGatheringAction])
+            if (Condition[ConditionFlag.ExecutingGatheringAction])
                 return true;
 
             unsafe
