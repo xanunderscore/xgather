@@ -93,6 +93,13 @@ public unsafe class Overlay : Window
                     _auto.Start(new MoonGel());
             }
 
+            if (Svc.ClientState.TerritoryType == 137)
+            {
+                ImGui.SameLine();
+                if (ImGuiComponents.IconButton(FontAwesomeIcon.UmbrellaBeach))
+                    _auto.Start(new Moonfire());
+            }
+
             ImGui.SameLine();
             ref var activeRender = ref ActiveRender;
             var current = activeRender != 0;
