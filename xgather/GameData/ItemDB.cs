@@ -136,19 +136,14 @@ public class ItemDatabase
 
     public bool CanGather(ItemId id) => GetGatherPointGroupsForItem(id).Any();
 
-    public IEnumerable<GatheringPointBase> GetGatherPointGroupsForItem(uint itemId)
+    public bool IsDiademItem(ItemId id) => GetGatherPointGroupsForItem(id).Any(g => g.Zone == 939);
+
+    public IReadOnlyList<GatheringPointBase> GetGatherPointGroupsForItem(uint itemId)
     {
         if (ItemIdGroupLookup.TryGetValue(itemId, out var groups))
-        {
-            foreach (var ix in groups)
-            {
-                var grp = Groups[ix];
-                if (grp.IsValid)
-                    yield return grp;
-                else
-                    Svc.Log.Debug($"skipping invalid group {grp.Row}");
-            }
-        }
+            return [.. groups.Select(g => Groups[g]).Where(g => g.IsValid)];
+
+        return [];
     }
 
     public IEnumerable<(uint ItemId, List<GatheringPointBase> Groups)> EnumerateItems()

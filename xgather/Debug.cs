@@ -1,7 +1,11 @@
+using Dalamud.Bindings.ImGui;
+using Dalamud.Hooking;
+using FFXIVClientStructs.FFXIV.Client.Game;
 using System;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Threading;
+using xgather.Tasks;
 
 namespace xgather;
 
@@ -13,7 +17,7 @@ public unsafe struct TriggerBoxClip
     [FieldOffset(0x40)] public void* Field40;
 }
 
-public class Debug : IDisposable
+public unsafe class Debug : IDisposable
 {
     //private readonly Hook<ActionManager.Delegates.UseAction> _useActionHook;
     //private readonly Hook<ActionManager.Delegates.UseActionLocation> _useActionLocationHook;
@@ -21,6 +25,7 @@ public class Debug : IDisposable
     //private readonly Hook<ActionManager.Delegates.GetActionInRangeOrLoS> _getLosHook;
     //private readonly Hook<CanUseAction2Delegate> _canUse2Hook;
     //private readonly Hook<CanUseGatheringActionDelegate> _canUseGatheringHook;
+    private readonly Hook<GameMain.Delegates.ExecuteCommand> _executeCommandHook;
 
     //private delegate GameObject* ResolveTargetDelegate(ActionManager* thisPtr, uint spellId, byte* actionRow, ulong targetId);
     //private delegate char CanUseAction2Delegate(uint spellId, byte* actionRow, GameObject* target);
@@ -39,6 +44,9 @@ public class Debug : IDisposable
     public Debug()
     {
         baseAddress = Process.GetCurrentProcess().MainModule!.BaseAddress;
+
+        //_executeCommandHook = Svc.Hook.HookFromAddress<GameMain.Delegates.ExecuteCommand>(GameMain.Addresses.ExecuteCommand.Value, ExecuteCommandDetour);
+        //_executeCommandHook.Enable();
 
         //_raycastSimple = (delegate* unmanaged<BGCollisionModule*, RaycastHit*, Vector3*, Vector3*, float, int, byte>)Svc.SigScanner.ScanText("E8 ?? ?? ?? ?? 84 C0 75 58 FF C3");
 
@@ -67,8 +75,29 @@ public class Debug : IDisposable
         //_canUseGatheringHook.Enable();
     }
     private CancellationTokenSource src = new();
+    uint _last57C;
+    DateTime last1;
+    DateTime last0;
     public unsafe void Draw()
     {
+        var ex = ControlEx.Instance();
+        var last57C = _last57C;
+        _last57C = ex->Input.Unk57C;
+        if (last57C == 0 && _last57C == 1)
+            last1 = DateTime.Now;
+        if (last57C == 1 && _last57C == 0)
+        {
+            last0 = DateTime.Now;
+            Svc.Log.Debug($"Duration: {(last0 - last1).TotalMilliseconds}ms or so");
+        }
+        //var vt = EventFramework.Instance()->GetInstanceContentDirector();
+        //ShowVt((void*)vt, "content director");
+    }
+
+    [return: MarshalAs(UnmanagedType.U1)]
+    private unsafe bool ExecuteCommandDetour(int command, int param1, int param2, int param3, int param4)
+    {
+        return _executeCommandHook.Original(command, param1, param2, param3, param4);
     }
 
     public void Dispose()
@@ -91,6 +120,14 @@ public class Debug : IDisposable
 
     private nint baseAddress;
 
+    private void ShowVt(void* ptr, string label)
+    {
+        if (ptr == null)
+            return;
+        var vt = *(nint*)ptr;
+        ImGui.Text($"vtable {label} = {vt - baseAddress:X} (object = {(nint)ptr:X})");
+    }
+
     /*
     private void* TestDetour(void* thisPtr, void* dataPtr)
     {
@@ -105,14 +142,6 @@ public class Debug : IDisposable
         }
 
         return res;
-    }
-
-    private void ShowVt(void* ptr, string label)
-    {
-        if (ptr == null)
-            return;
-        var vt = *(nint*)ptr;
-        Svc.Log.Debug($"vtable {label} = {vt - baseAddress:X} (object = {(nint)ptr:X})");
     }
 
     private void SetBgPartActiveDetour(Collider* collider, byte active)

@@ -1,12 +1,15 @@
 using Dalamud.Game.ClientState.Conditions;
+using Dalamud.Game.ClientState.Objects.Types;
 using Dalamud.Plugin.Ipc;
 using FFXIVClientStructs.FFXIV.Client.Game;
 using FFXIVClientStructs.FFXIV.Client.Game.UI;
+using FFXIVClientStructs.FFXIV.Client.UI;
 using FFXIVClientStructs.FFXIV.Client.UI.Misc;
 using Lumina.Excel.Sheets;
 using System;
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
+using System.Linq;
 using System.Numerics;
 using System.Threading;
 using System.Threading.Tasks;
@@ -161,7 +164,11 @@ public abstract class AutoTask
         if (!force && (goalZone == currentZone || (goalZone == 901 && currentZone == 939)))
             return;
 
-        ErrorIf(goalZone == 901, "Diadem teleportation not implemented yet");
+        if (goalZone == 901)
+        {
+            await TeleportToDiadem();
+            return;
+        }
 
         using var scope = BeginScope("Teleport");
 
@@ -175,6 +182,73 @@ public abstract class AutoTask
         }
         ErrorIf(!success, $"Failed to teleport to {closest.GameAetheryte.RowId}");
         await WaitFlipflop(() => Svc.Condition[ConditionFlag.BetweenAreas], "Teleport");
+    }
+
+    private async Task TeleportToDiadem()
+    {
+        await TeleportToFoundation();
+        await TeleportToFirmament();
+    }
+
+    public const uint TT_FOUNDATION = 418;
+    public const uint TT_FIRMAMENT = 886;
+
+    private async Task TeleportToFoundation()
+    {
+        if (Svc.ClientState.TerritoryType is TT_FIRMAMENT or TT_FOUNDATION)
+            return;
+
+        using var scope = BeginScope("Teleport");
+        bool success;
+        unsafe
+        {
+            success = UIState.Instance()->Telepo.Teleport(70, 0);
+        }
+        ErrorIf(!success, $"Failed to teleport to Foundation");
+        await WaitFlipflop(() => Svc.Condition[ConditionFlag.BetweenAreas], "Teleport");
+    }
+
+    private async Task TeleportToFirmament()
+    {
+        if (Svc.ClientState.TerritoryType == TT_FIRMAMENT)
+            return;
+
+        using var scope = BeginScope("Aethernet");
+
+        await MoveTo(new(-63.98f, 11.15f, 43.99f), 8);
+
+        IGameObject? aetheryte;
+        var i = 0;
+        while ((aetheryte = Svc.ObjectTable.FirstOrDefault(t => t.BaseId == 0x46 && t.IsTargetable)) == null)
+        {
+            if (++i > 100)
+                Error("Aetheryte never spawned, giving up");
+            await NextFrame(10);
+        }
+
+        Util.InteractWithObject(aetheryte);
+
+        await WaitAddon("SelectString");
+
+        var prompt = Svc.Data.Excel.GetSheet<Lumina.Excel.RawRow>(name: "transport/AetheryteIshgard").GetRow(0).ReadStringColumn(1).Data;
+
+        unsafe
+        {
+            var addon = (AddonSelectString*)Svc.GameGui.GetAddonByName("SelectString").Address;
+            ErrorIf(addon == null, "SelectString disappeared!");
+
+            var popup = addon->PopupMenu;
+            for (var j = 0; j < popup.EntryCount; j++)
+                if (MemoryExtensions.SequenceEqual(popup.EntryNames[j].AsSpan(), prompt.Span))
+                {
+                    addon->FireCallbackInt(j);
+                    break;
+                }
+        }
+
+        await WaitFlipflop(() => Svc.Condition[ConditionFlag.BetweenAreas], "Firmament");
+
+        Error("Not implemented yet");
     }
 
     protected async Task WaitNavmesh()
@@ -262,11 +336,11 @@ public abstract class AutoTask
             await Dismount();
     }
 
-    protected async Task<Vector3> PointOnFloor(Vector3 destination, float radius)
+    protected async Task<Vector3> PointOnFloor(Vector3 destination, float radius, bool unlandable = false)
     {
         await WaitNavmesh();
         var adj = destination - (Vector3.Normalize(destination - (Svc.Player?.Position ?? default)) * radius);
-        var point = IPCHelper.PointOnFloor(adj with { Y = 1024 }, false, radius);
+        var point = IPCHelper.PointOnFloor(adj with { Y = 1024 }, unlandable, radius);
         ErrorIf(point == null, $"Unable to find point near {destination}");
         return point.Value;
     }

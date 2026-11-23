@@ -3,7 +3,6 @@ using Dalamud.Interface;
 using Dalamud.Interface.Components;
 using Dalamud.Interface.Utility.Raii;
 using Dalamud.Interface.Windowing;
-using System.Runtime.CompilerServices;
 using xgather.Tasks;
 using xgather.Tasks.Gather;
 
@@ -52,8 +51,6 @@ public unsafe class Overlay : Window
         DrawDebug();
     }
 
-    internal static ref byte ActiveRender => ref Unsafe.AddByteOffset(ref Unsafe.AsRef<byte>(FFXIVClientStructs.FFXIV.Client.Graphics.Render.Manager.Instance()), 0x38358);
-
     private void DrawDebug()
     {
         ImGui.SameLine();
@@ -99,13 +96,6 @@ public unsafe class Overlay : Window
                 if (ImGuiComponents.IconButton(FontAwesomeIcon.UmbrellaBeach))
                     _auto.Start(new Moonfire());
             }
-
-            ImGui.SameLine();
-            ref var activeRender = ref ActiveRender;
-            var current = activeRender != 0;
-
-            if (ImGui.Checkbox("Disable render", ref current))
-                activeRender = current ? (byte)1 : (byte)0;
         }
 
         //tn.DrawRouteSelector();

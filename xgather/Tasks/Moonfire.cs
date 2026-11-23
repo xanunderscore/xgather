@@ -20,6 +20,7 @@ internal unsafe struct ControlEx
 internal struct InputController
 {
     [FieldOffset(0x54)] public float CurrentGroundSpeed;
+    [FieldOffset(0x57C)] public uint Unk57C;
 }
 
 internal class Moonfire : AutoTask

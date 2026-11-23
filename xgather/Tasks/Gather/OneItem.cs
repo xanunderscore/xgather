@@ -97,7 +97,7 @@ public class OneItem : GatherBase
         if (Svc.Condition[ConditionFlag.Diving])
             guess = gpBase.WorldPos.WithY(Svc.Player!.Position.Y);
         else
-            guess = await PointOnFloor(gpBase.WorldPos.WithY(0), 10);
+            guess = await PointOnFloor(gpBase.WorldPos.WithY(0), 10, true);
 
         await MoveTo(guess, 10, true, true, interrupt: () => find() != null);
 

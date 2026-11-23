@@ -68,7 +68,7 @@ public abstract class GatherBase : AutoTask
         }
     }
 
-    private GatheringAction NextTimedAction()
+    private static GatheringAction NextTimedAction()
     {
         var gp = Svc.Player?.CurrentGp ?? 0;
 
