@@ -8,7 +8,7 @@ using xgather.Tasks.Gather;
 
 namespace xgather.UI.Windows;
 
-public unsafe class Overlay : Window
+public class Overlay : Window
 {
     private readonly Automation _auto;
     private readonly Debug? _debugHelper;

@@ -1,7 +1,7 @@
 using Newtonsoft.Json;
 using System.IO;
 
-namespace xgather;
+namespace xgather.Utils;
 
 public static class Json
 {
@@ -20,7 +20,7 @@ public static class Json
 
     public static void Serialize<T>(string path, T val)
     {
-        using var fstream = File.OpenWrite(path);
+        using var fstream = File.Create(path);
         using var writer = new StreamWriter(fstream);
         using var js = new JsonTextWriter(writer);
         JsonSerializer.Create(new JsonSerializerSettings()

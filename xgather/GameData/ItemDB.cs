@@ -25,9 +25,20 @@ internal class ItemDatabaseManager(IDalamudPluginInterface pluginInterface)
         return Path.Join(_plugin.ConfigDirectory.FullName, $"items.{_gameVersion}.json");
     }
 
+    private string GetMapFile()
+    {
+        if (!_plugin.ConfigDirectory.Exists)
+            _plugin.ConfigDirectory.Create();
+        return Path.Join(_plugin.ConfigDirectory.FullName, $"map.{_gameVersion}.json");
+    }
+
     public void Save(ItemDatabase db)
     {
         Json.Serialize(GetDatabaseFile(), db);
+    }
+    public void Save(ItemLocations map)
+    {
+        Json.Serialize(GetMapFile(), map);
     }
 
     public ItemDatabase OpenOrCreate()
@@ -51,6 +62,21 @@ internal class ItemDatabaseManager(IDalamudPluginInterface pluginInterface)
         db.FillFromGameData();
         Save(db);
         return db;
+    }
+
+    public ItemLocations OpenMapOrCreate()
+    {
+        ItemLocations map;
+        try
+        {
+            map = Json.Deserialize<ItemLocations>(GetMapFile());
+        }
+        catch (FileNotFoundException)
+        {
+            map = new();
+            Save(map);
+        }
+        return map;
     }
 }
 
@@ -86,7 +112,6 @@ public class ItemDatabase
 {
     public readonly Dictionary<BaseId, GatheringPointBase> Groups = [];
     public readonly Dictionary<ItemId, HashSet<BaseId>> ItemIdGroupLookup = [];
-    public readonly Dictionary<string, NodeLocation> KnownNodes = [];
 
     [JsonIgnore]
     public readonly Dictionary<uint, List<IslandGatherPoint>> IslandNodesByNameId = [];
@@ -154,15 +179,6 @@ public class ItemDatabase
         }
     }
 
-    public void RecordPosition(IGameObject obj)
-    {
-        var px = (int)obj.Position.X;
-        var py = (int)obj.Position.Y;
-        var pz = (int)obj.Position.Z;
-        var key = $"0x{obj.BaseId:X4} {px} {py} {pz}";
-        KnownNodes.TryAdd(key, new(obj.BaseId, obj.Position, null));
-    }
-
     public void FillFromGameData()
     {
         Groups.Clear();
@@ -176,6 +192,8 @@ public class ItemDatabase
         var allPoints = Svc.ExcelSheet<Lumina.Excel.Sheets.GatheringPoint>();
         foreach (var group in allPoints.GroupBy(gp => gp.GatheringPointBase.RowId))
         {
+            var isValid = true;
+
             // empty rows
             if (group.Key == 0)
                 continue;
@@ -184,7 +202,12 @@ public class ItemDatabase
 
             var tt = group.First().TerritoryType;
 
+            // legacy diadem zones; no longer accessible
+            if (tt.RowId is 901 or 929)
+                isValid = false;
+
             var exportedGroup = Svc.ExcelRowMaybe<Lumina.Excel.Sheets.ExportedGatheringPoint>(group.Key);
+            isValid &= exportedGroup != null;
 
             var realItemIds = new List<uint>();
 
@@ -210,6 +233,7 @@ public class ItemDatabase
             var gatherTypeStr = groupLumina.GatheringType.RowId is 4 or 5 ? "Spearfishing" : groupLumina.GatheringType.Value.Name;
 
             var placeName = tt.Value.PlaceName.Value.Name;
+            isValid &= !placeName.IsEmpty;
             var placeNice = placeName.IsEmpty
                 ? $"<invalid {tt.RowId}>"
                 : placeName.ToString();
@@ -223,7 +247,7 @@ public class ItemDatabase
                 groupLumina.GetRequiredClass(),
                 new(exportedGroup?.X ?? 0, exportedGroup?.Y ?? 0),
                 exportedGroup?.Radius ?? 0,
-                exportedGroup != null && !placeName.IsEmpty
+                isValid
             );
 
             Groups.Add(group.Key, groupBase);
@@ -253,5 +277,20 @@ public class ItemDatabase
             IslandNodesByNameId.TryAdd(v.NameId, []);
             IslandNodesByNameId[v.NameId].Add(v);
         }
+    }
+}
+
+public class ItemLocations
+{
+    public readonly Dictionary<string, NodeLocation> KnownNodes = [];
+
+    public void RecordPosition(IGameObject obj)
+    {
+        var px = (int)obj.Position.X;
+        var py = (int)obj.Position.Y;
+        var pz = (int)obj.Position.Z;
+        var key = $"0x{obj.BaseId:X4} {px} {py} {pz}";
+        if (KnownNodes.TryAdd(key, new(obj.BaseId, obj.Position, null)))
+            Svc.Log.Debug($"Found {obj.BaseId:X} at {Util.ShowV3(obj.Position)}");
     }
 }

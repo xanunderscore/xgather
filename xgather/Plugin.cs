@@ -185,6 +185,6 @@ public sealed class Plugin : IDalamudPlugin
                     x => x.ObjectKind is Dalamud.Game.ClientState.Objects.Enums.ObjectKind.GatheringPoint
                 )
             )
-                Svc.ItemDB.RecordPosition(obj);
+                Svc.ItemLocations.RecordPosition(obj);
     }
 }

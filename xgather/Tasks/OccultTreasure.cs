@@ -270,7 +270,7 @@ public class OccultTreasure : AutoTask
         }
     }
 
-    private static Vector2 GetMapScreenPos(Vector3 worldPos, float mapSideLen)
+    public static Vector2 GetMapScreenPos(Vector3 worldPos, float mapSideLen)
     {
         var x = (worldPos.X + 1024) * mapSideLen / 2048f;
         var z = (worldPos.Z + 1024) * mapSideLen / 2048f;

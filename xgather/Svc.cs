@@ -1,5 +1,3 @@
-using Dalamud.Game;
-using Dalamud.Game.ClientState.Objects;
 using Dalamud.Game.ClientState.Objects.SubKinds;
 using Dalamud.IoC;
 using Dalamud.Plugin;
@@ -35,6 +33,7 @@ public class Svc
     public static Configuration Config { get; private set; }
     private static ItemDatabaseManager ItemDBM;
     public static ItemDatabase ItemDB { get; private set; }
+    public static ItemLocations ItemLocations { get; private set; }
 #nullable enable
 
     public static IPlayerCharacter? Player => ObjectTable.LocalPlayer;
@@ -55,7 +54,8 @@ public class Svc
         if (IsDev)
             Data.GameData.Options.PanicOnSheetChecksumMismatch = false;
 
-        ItemDB = /* IsDev ? ItemDBM.Create() : */ ItemDBM.OpenOrCreate();
+        ItemDB = IsDev ? ItemDBM.Create() : ItemDBM.OpenOrCreate();
+        ItemLocations = ItemDBM.OpenMapOrCreate();
 
         Config = pi.GetPluginConfig() as Configuration ?? new Configuration();
         Plugin = plugin;
@@ -65,6 +65,7 @@ public class Svc
     {
         Config.Save();
         ItemDBM.Save(ItemDB);
+        ItemDBM.Save(ItemLocations);
     }
 
     public static ExcelSheet<T> ExcelSheet<T>() where T : struct, IExcelRow<T> => Data.Excel.GetSheet<T>();
