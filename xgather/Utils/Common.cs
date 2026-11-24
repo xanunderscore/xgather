@@ -7,10 +7,6 @@ using FFXIVClientStructs.FFXIV.Client.Game.Event;
 using FFXIVClientStructs.FFXIV.Client.Game.Object;
 using FFXIVClientStructs.FFXIV.Client.UI;
 using FFXIVClientStructs.FFXIV.Component.GUI;
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Numerics;
 using xgather.GameData;
 
 namespace xgather.Utils;
@@ -98,11 +94,11 @@ internal static unsafe partial class Util
 
     internal static Vector3 Convert(Lumina.Data.Parsing.Common.Vector3 v3) => new(v3.X, v3.Y, v3.Z);
 
-    public static uint GetMinCollectability(uint itemId)
+    public static uint GetMinCollectability(ItemId itemId)
     {
         foreach (var group in Svc.SubrowExcelSheet<Lumina.Excel.Sheets.CollectablesShopItem>())
             foreach (var item in group)
-                if (item.Item.RowId == itemId)
+                if (item.Item.RowId == itemId.Id)
                     return item.CollectablesShopRefine.Value.LowCollectability;
 
         return 0;
@@ -110,7 +106,7 @@ internal static unsafe partial class Util
 
     public static bool PlayerIsFalling => ((Character*)Player())->IsJumping();
 
-    public static (DateTime Start, DateTime End)? GetNextAvailable(GatheringPointBase b) => GetNextAvailable(b.Nodes[0]);
+    public static (DateTime Start, DateTime End)? GetNextAvailable(GatheringPointBase b) => GetNextAvailable(b.Nodes[0].Id);
     public static (DateTime Start, DateTime End)? GetNextAvailable(uint gatheringNodeId)
     {
         if (Svc.ExcelRowMaybe<Lumina.Excel.Sheets.GatheringPointTransient>(gatheringNodeId) is not { } gpt)
@@ -189,7 +185,12 @@ internal static unsafe partial class Util
 
     public static unsafe uint GetActionStatus(ActionType actionType, uint actionId) => ActionManager.Instance()->GetActionStatus(actionType, actionId);
 
-    public static unsafe void InteractWithObject(IGameObject obj) => TargetSystem.Instance()->OpenObjectInteraction((GameObject*)obj.Address);
+    public static unsafe void InteractWithObject(IGameObject obj)
+    {
+        if (obj.ObjectKind == Dalamud.Game.ClientState.Objects.Enums.ObjectKind.GatheringPoint)
+            Svc.Items.Record(obj);
+        TargetSystem.Instance()->OpenObjectInteraction((GameObject*)obj.Address);
+    }
 
     public static unsafe AtkUnitBase* GetAddonByName(string name) => RaptureAtkUnitManager.Instance()->GetAddonByName(name);
 

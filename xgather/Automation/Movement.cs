@@ -1,10 +1,6 @@
 using Dalamud.Game.ClientState.Conditions;
 using Dalamud.Plugin.Ipc;
 using FFXIVClientStructs.FFXIV.Client.Game;
-using System;
-using System.Collections.Generic;
-using System.Numerics;
-using System.Threading.Tasks;
 using xgather.Utils;
 
 namespace xgather;

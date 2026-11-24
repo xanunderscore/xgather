@@ -1,43 +1,44 @@
 using FFXIVClientStructs.FFXIV.Client.UI;
-using System;
+using FFXIVClientStructs.FFXIV.Component.GUI;
+using FFXIVClientStructs.Interop;
 using System.Text;
-using System.Threading.Tasks;
 using xgather.Utils;
 
 namespace xgather;
 
 public abstract partial class AutoTask
 {
-    protected async Task WaitAddon(string name, int checkFrequency = 1)
+    protected async Task<Pointer<AtkUnitBase>> WaitAddon(string name, int checkFrequency = 1)
     {
         await WaitWhile(() => !Util.IsAddonReady(name), $"Addon{name}", checkFrequency);
+        unsafe
+        {
+            return Util.GetAddonByName(name);
+        }
     }
 
     protected async Task WaitSelectYes(int checkFrequency = 1)
     {
-        await WaitAddon("SelectYesno", checkFrequency);
+        var addon = await WaitAddon("SelectYesno", checkFrequency);
         unsafe
         {
-            Util.GetAddonByName("SelectYesno")->FireCallbackInt(0);
+            addon.Value->FireCallbackInt(0);
         }
     }
 
     protected async Task WaitSelectString(byte[] textRaw, int checkFrequency = 1)
     {
-        await WaitAddon("SelectString", checkFrequency);
+        var addon_ = await WaitAddon("SelectString", checkFrequency);
 
-        var x = Encoding.UTF8.GetString(textRaw);
         var data = textRaw.AsSpan();
 
         unsafe
         {
-            var addon = (AddonSelectString*)Svc.GameGui.GetAddonByName("SelectString").Address;
-            ErrorIf(addon == null, "SelectString disappeared!");
+            var addon = addon_.Cast<AddonSelectString>();
 
             var success = false;
             for (var i = 0; i < addon->PopupMenu.EntryCount; i++)
             {
-                Svc.Log.Debug($"Comparing {addon->PopupMenu.EntryNames[i]} with {x}");
                 if (MemoryExtensions.SequenceEqual(addon->PopupMenu.EntryNames[i].AsSpan(), data))
                 {
                     addon->FireCallbackInt(i);

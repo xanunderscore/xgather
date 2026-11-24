@@ -9,12 +9,7 @@ using FFXIVClientStructs.FFXIV.Component.GUI;
 using FFXIVClientStructs.Interop;
 using FFXIVClientStructs.STD;
 using Lumina.Data.Files;
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Numerics;
 using System.Runtime.InteropServices;
-using System.Threading.Tasks;
 using xgather.GameData;
 using xgather.Utils;
 using ValueType = FFXIVClientStructs.FFXIV.Component.GUI.AtkValueType;
@@ -143,16 +138,18 @@ public class Island : AutoTask
     {
         var availableMaterials = itemsNeeded.Keys;
         var eligibleNodeTypes = availableMaterials.SelectMany(ItemDatabase.GetIslandNodesForMaterial);
-        var eligibleNodes = eligibleNodeTypes.SelectMany(t => Svc.ItemDB.IslandNodesByNameId[t]);
+        var eligibleNodes = eligibleNodeTypes.SelectMany(t => Svc.Items.IslandNodesByNameId[t]);
 
-        var closest = eligibleNodes.Where(n => !unloadedObjects.Contains(n.LayoutId)).MinBy(n => n.Position.DistanceFromPlayer());
+        var closest_ = eligibleNodes.Where(n => !unloadedObjects.Contains(n.LayoutId)).OrderBy(n => n.Position.DistanceFromPlayer()).FirstOrNull();
 
-        if (closest == null)
+        if (closest_ == null)
         {
             Log($"No eligible nodes found for any needed material, gathering random nodes to trigger respawn");
             await GatherRandomNode();
             return;
         }
+
+        var closest = closest_.Value;
 
         using var _ = BeginScope($"Gathering {closest.Name}");
 
@@ -211,11 +208,10 @@ public class Island : AutoTask
             hud->FireCallback(2, hv);
         }
 
-        await WaitAddon("ContextIconMenu");
+        var icon = await WaitAddon("ContextIconMenu");
 
         unsafe
         {
-            var icon = RaptureAtkUnitManager.Instance()->GetAddonByName("ContextIconMenu");
             var cv = stackalloc AtkValue[5];
             cv[0].Type = ValueType.Int;
             cv[1].Type = ValueType.Int;
@@ -223,8 +219,8 @@ public class Island : AutoTask
             cv[2].Type = ValueType.UInt;
             cv[2].UInt = 82042;
             cv[3].Type = ValueType.UInt;
-            icon->FireCallback(5, cv, true);
-            icon->FireCallbackInt(-1);
+            icon.Value->FireCallback(5, cv, true);
+            icon.Value->FireCallbackInt(-1);
         }
 
         await WaitWhile(IsleUtils.IsContextMenuOpen, "MenuClose");
@@ -234,7 +230,7 @@ public class Island : AutoTask
     {
         foreach (var obj in unloadedObjects)
         {
-            var pt = Svc.ItemDB.IslandNodesByLayoutId[obj];
+            var pt = Svc.Items.IslandNodesByLayoutId[obj];
             var dl = ImGui.GetBackgroundDrawList();
             var pointA = Svc.Player!.Position;
             var pointB = pt.Position;

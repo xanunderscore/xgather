@@ -100,6 +100,6 @@ public class Overlay : Window
 
         //tn.DrawRouteSelector();
         _debugHelper?.Draw();
-        _auto.CurrentTask?.DrawDebug();
+        _auto.CurrentTask?.DrawDebugImpl();
     }
 }

@@ -1,12 +1,10 @@
+using Dalamud.Bindings.ImGui;
 using Dalamud.Interface;
 using Dalamud.Interface.Colors;
 using Dalamud.Interface.Components;
 using Dalamud.Interface.Utility;
 using Dalamud.Interface.Utility.Raii;
-using Dalamud.Bindings.ImGui;
 using Lumina.Excel.Sheets;
-using System;
-using System.Numerics;
 
 namespace xgather.UI.Windows;
 
@@ -98,7 +96,7 @@ internal class Lists
 
         foreach (var (itemId, item) in list.Items)
         {
-            var it = Svc.ExcelRow<Item>(itemId);
+            var it = Svc.ExcelRow<Item>(itemId.Id);
 
             ImGui.TableNextRow();
             ImGui.TableNextColumn();
@@ -147,9 +145,9 @@ internal class Lists
 
             if (newItemInput.Length >= 3)
             {
-                foreach (var (itemId, _) in Svc.ItemDB.ItemIdGroupLookup)
+                foreach (var (itemId, _) in Svc.Items.ItemIdGroupLookup)
                 {
-                    var it = Svc.ExcelRow<Item>(itemId);
+                    var it = Svc.ExcelRow<Item>(itemId.Id);
 
                     if (!it.Name.ToString().Contains(newItemInput, StringComparison.InvariantCultureIgnoreCase))
                         continue;

@@ -1,9 +1,6 @@
 using FFXIVClientStructs.FFXIV.Client.Game.Control;
 using FFXIVClientStructs.FFXIV.Client.UI.Agent;
-using System;
-using System.Numerics;
 using System.Runtime.InteropServices;
-using System.Threading.Tasks;
 using xgather.Utils;
 
 namespace xgather.Tasks;

@@ -1,3 +1,9 @@
+global using Lumina.Extensions;
+global using System;
+global using System.Collections.Generic;
+global using System.Linq;
+global using System.Numerics;
+global using System.Threading.Tasks;
 using Dalamud.Game.Command;
 using Dalamud.Game.Text.SeStringHandling;
 using Dalamud.Game.Text.SeStringHandling.Payloads;
@@ -6,9 +12,8 @@ using Dalamud.Plugin;
 using Dalamud.Plugin.Ipc.Exceptions;
 using Dalamud.Plugin.Services;
 using Lumina.Excel.Sheets;
-using Lumina.Extensions;
-using System;
-using System.Linq;
+using Pictomancy;
+using System.Text.Json;
 using System.Text.RegularExpressions;
 using xgather.Tasks;
 using xgather.Tasks.Gather;
@@ -31,9 +36,12 @@ public sealed class Plugin : IDalamudPlugin
     public bool RecordMode { get; set; } = false;
     private readonly Debug? Debug;
 
+    private PctContext pctContext;
+
     public Plugin(IDalamudPluginInterface pluginInterface, ICommandManager commandManager)
     {
         Svc.Init(this, pluginInterface);
+        pctContext = PctService.Initialize(pluginInterface);
 
         _auto = new();
 
@@ -55,6 +63,8 @@ public sealed class Plugin : IDalamudPlugin
         Svc.Framework.Update += Tick;
     }
 
+    public static readonly JsonSerializerOptions JsonOpts = new() { IncludeFields = true };
+
     public void Dispose()
     {
         WindowSystem.RemoveAllWindows();
@@ -71,6 +81,7 @@ public sealed class Plugin : IDalamudPlugin
         Svc.CommandManager.RemoveHandler("/xgatherfish");
         Svc.Framework.Update -= Tick;
         Svc.PluginInterface.UiBuilder.Draw -= DrawUI;
+        pctContext.Dispose();
         Debug?.Dispose();
         _auto.Dispose();
     }
@@ -153,7 +164,7 @@ public sealed class Plugin : IDalamudPlugin
 
     private void DoGatherItem(string args, Item it, uint quantity)
     {
-        foreach (var rte in Svc.ItemDB.GetGatherPointGroupsForItem(it.RowId))
+        foreach (var rte in Svc.Items.GetGatherPointGroupsForItem(it.RowId))
         {
             var msg = new SeString()
                 .Append("Identified ")
@@ -175,6 +186,28 @@ public sealed class Plugin : IDalamudPlugin
     private void DrawUI()
     {
         WindowSystem.Draw();
+
+        /*
+        if (Svc.ObjectTable.LocalPlayer is not { } player)
+            return;
+
+        using (var drawList = PctService.Draw())
+        {
+            if (drawList == null)
+                return;
+
+            foreach (var item in Svc.ObjectTable.Where(t => t.ObjectKind == Dalamud.Game.ClientState.Objects.Enums.ObjectKind.GatheringPoint))
+            {
+                drawList.AddLine(player.Position, item.Position, 0, 0xFF0000FF, p: new()
+                {
+                    OccludedAlpha = 1
+                });
+
+                drawList.AddText(item.Position, 0xFF000000, item.BaseId.ToString("X"), 2);
+                drawList.AddText(item.Position + new Vector3(0, 0.1f, 0), 0xFFFFFFFF, item.BaseId.ToString("X"), 2);
+            }
+        }
+        */
     }
 
     private unsafe void Tick(IFramework framework)
@@ -185,6 +218,6 @@ public sealed class Plugin : IDalamudPlugin
                     x => x.ObjectKind is Dalamud.Game.ClientState.Objects.Enums.ObjectKind.GatheringPoint
                 )
             )
-                Svc.ItemLocations.RecordPosition(obj);
+                Svc.Items.Record(obj);
     }
 }

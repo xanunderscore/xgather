@@ -4,10 +4,6 @@ using Dalamud.Game.ClientState.Objects.Types;
 using FFXIVClientStructs.FFXIV.Client.Game;
 using FFXIVClientStructs.FFXIV.Client.Game.WKS;
 using Lumina.Excel.Sheets;
-using System.Collections.Generic;
-using System.Linq;
-using System.Numerics;
-using System.Threading.Tasks;
 using xgather.Utils;
 
 
@@ -119,6 +115,6 @@ internal static class MoonUtils
     public static unsafe uint CurrentMission()
     {
         var wk = WKSManager.Instance();
-        return wk == null ? 0u : wk->CurrentMissionUnitRowId;
+        return wk == null ? 0u : wk->State.CurrentMission.MissionUnitRowId;
     }
 }

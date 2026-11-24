@@ -1,10 +1,6 @@
 using Dalamud.Game.ClientState.Conditions;
 using Dalamud.Game.ClientState.Objects.Enums;
 using Dalamud.Game.ClientState.Objects.Types;
-using System;
-using System.Linq;
-using System.Numerics;
-using System.Threading.Tasks;
 using xgather.GameData;
 using xgather.Utils;
 
@@ -37,14 +33,14 @@ public class OneItem : GatherBase
         if (needed == 0)
             return;
 
-        var route = Svc.ItemDB.GetGatherPointGroupsForItem(itemId).FirstOrDefault();
+        var route = Svc.Items.GetGatherPointGroupsForItem(itemId).FirstOrNull();
         ErrorIf(route == null, $"No route found for item {itemId}");
 
         var iters = 0;
         while (GetQuantityNeeded() > 0)
         {
             ErrorIf(++iters > 1000, "loop");
-            await GatherNext(route);
+            await GatherNext(route.Value);
         }
     }
 
@@ -62,23 +58,7 @@ public class OneItem : GatherBase
 
         var point = await FindPoint(gpBase);
 
-        var flying = Svc.Condition.Any(ConditionFlag.InFlight, ConditionFlag.Diving);
-
-        Vector3 groundPoint;
-        var tolerance = 3.5f;
-        if (gpBase.Class == GatherClass.FSH || !Svc.Condition[ConditionFlag.InFlight])
-            groundPoint = point.Position;
-        else
-        {
-            groundPoint = await PointOnFloor(point.Position, 3.5f);
-            tolerance = 1;
-        }
-
-        var mount = groundPoint.DistanceFromPlayer() > 20;
-
-        await MoveTo(groundPoint, tolerance, mount: mount, fly: flying, dismount: mount || Svc.Condition[ConditionFlag.Mounted]);
-
-        await MoveTo(point.Position, 3.5f);
+        await MoveToPointInThisZone(point.Position, gpBase.Class == GatherClass.FSH);
 
         await DoGather(point);
     }
@@ -137,7 +117,7 @@ public class OneItem : GatherBase
         else if (Util.GetNextAvailable(obj.BaseId) != null)
             await DoTimedGather(itemId);
         else
-            await DoNormalGather(itemId);
+            await DoTimedGather(itemId);
     }
 
     private async Task DoSpearfish()

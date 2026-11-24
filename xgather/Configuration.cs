@@ -2,9 +2,8 @@ using Dalamud.Bindings.ImGui;
 using Dalamud.Configuration;
 using FFXIVClientStructs.FFXIV.Client.Game;
 using Lumina.Excel.Sheets;
-using Newtonsoft.Json;
-using System;
-using System.Collections.Generic;
+using System.Text.Json.Serialization;
+using xgather.GameData;
 using xgather.Utils;
 using RouteId = int;
 
@@ -29,7 +28,7 @@ internal static class GCExt
     };
 }
 
-public record struct TodoList(string? Name, Dictionary<uint, TodoItem> Items, bool Ephemeral = false)
+public record struct TodoList(string? Name, Dictionary<ItemId, TodoItem> Items, bool Ephemeral = false)
 {
     public void Add(TodoItem item)
     {
@@ -39,7 +38,7 @@ public record struct TodoList(string? Name, Dictionary<uint, TodoItem> Items, bo
             Items.Add(item.ItemId, item);
     }
 
-    public void UpdateRequired(uint itemId, uint quantity)
+    public void UpdateRequired(ItemId itemId, uint quantity)
     {
         if (quantity == 0)
         {
@@ -56,7 +55,7 @@ public record struct TodoList(string? Name, Dictionary<uint, TodoItem> Items, bo
         ImGui.Text($"Todo list: {Name}");
         foreach (var it in Items)
         {
-            UI.Helpers.DrawItem(it.Key);
+            UI.Helpers.DrawItem(it.Key.Id);
             ImGui.SameLine();
             ImGui.Text($" - {it.Value.Required}");
         }
@@ -64,10 +63,10 @@ public record struct TodoList(string? Name, Dictionary<uint, TodoItem> Items, bo
 }
 
 [Serializable]
-public record struct TodoItem(uint ItemId, uint Required)
+public record struct TodoItem(ItemId ItemId, uint Required)
 {
     [JsonIgnore]
-    public readonly unsafe uint QuantityOwned => (uint)InventoryManager.Instance()->GetInventoryItemCount(ItemId, minCollectability: (short)Util.GetMinCollectability(ItemId));
+    public readonly unsafe uint QuantityOwned => (uint)InventoryManager.Instance()->GetInventoryItemCount(ItemId.Id, minCollectability: (short)Util.GetMinCollectability(ItemId));
 
     [JsonIgnore]
     public readonly uint QuantityNeeded => QuantityOwned >= Required ? 0 : Required - QuantityOwned;

@@ -1,12 +1,8 @@
 using Dalamud.Game.ClientState.Objects.Types;
 using FFXIVClientStructs.FFXIV.Client.UI.Misc;
 using Lumina.Excel.Sheets;
-using System;
-using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
-using System.Linq;
 using System.Threading;
-using System.Threading.Tasks;
 using xgather.Utils;
 
 // copied from vsatisfy
@@ -71,12 +67,24 @@ public abstract partial class AutoTask
 
     public virtual void DrawDebug() { }
 
+    public virtual void OnExit() { }
+
+    public void DrawDebugImpl()
+    {
+        DrawDebug();
+        _subTask?.DrawDebugImpl();
+    }
+
     private AutoTask? _subTask;
 
     // run another AutoTask, it inherits our cancellation token and we inherit its status
     protected async Task RunSubtask(AutoTask t)
     {
-        using var _ = new OnDispose(() => _subTask = null);
+        using var _ = new OnDispose(() =>
+        {
+            _subTask?.OnExit();
+            _subTask = null;
+        });
 
         _subTask = t;
         t.cts = cts;
@@ -237,6 +245,7 @@ public sealed class Automation : IDisposable
             LastError = exc;
             if (CurrentTask == task)
                 CurrentTask = null;
+            task.OnExit();
             // else: some other task is now executing
         });
     }

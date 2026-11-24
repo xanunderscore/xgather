@@ -2,8 +2,6 @@ using Dalamud.Bindings.ImGui;
 using Dalamud.Interface.Components;
 using Dalamud.Interface.Utility.Raii;
 using Lumina.Excel.Sheets;
-using System.Collections.Generic;
-using System.Linq;
 using xgather.Tasks.Gather;
 
 namespace xgather.UI.Windows;
@@ -27,8 +25,9 @@ internal class ItemSearch(Automation auto, string initialSearchText)
 
         if (_searchText.Length >= 3)
         {
-            foreach ((var itemId, var groups) in Svc.ItemDB.EnumerateItems())
+            foreach ((var iid, var groups) in Svc.Items.EnumerateItems())
             {
+                var itemId = iid.Id;
                 if (itemId >= 2000000)
                 {
                     var e = Svc.ExcelRow<EventItem>(itemId);
@@ -58,7 +57,7 @@ internal class ItemSearch(Automation auto, string initialSearchText)
         ImGui.Text(string.Join(", ", routes.Select(r => r.Label)));
 
         ImGui.TableNextColumn();
-        ImGui.Text(routes.FirstOrDefault()?.Class.ToString() ?? "unknown");
+        ImGui.Text(routes.FirstOrNull()?.Class.ToString() ?? "unknown");
 
         ImGui.TableNextColumn();
         using (ImRaii.Disabled(routes.Count == 0))

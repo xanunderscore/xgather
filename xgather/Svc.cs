@@ -22,6 +22,7 @@ public class Svc
     [PluginService] public static ITargetManager TargetManager { get; private set; }
     [PluginService] public static IFramework Framework { get; private set; }
     [PluginService] public static ICondition Condition { get; private set; }
+    [PluginService] public static IGameInventory Inventory { get; private set; }
     [PluginService] public static IDataManager Data { get; private set; }
     [PluginService] public static ITextureProvider TextureProvider { get; private set; }
     [PluginService] public static ISigScanner SigScanner { get; private set; }
@@ -32,8 +33,7 @@ public class Svc
 
     public static Configuration Config { get; private set; }
     private static ItemDatabaseManager ItemDBM;
-    public static ItemDatabase ItemDB { get; private set; }
-    public static ItemLocations ItemLocations { get; private set; }
+    public static ItemDatabase Items { get; private set; }
 #nullable enable
 
     public static IPlayerCharacter? Player => ObjectTable.LocalPlayer;
@@ -54,8 +54,7 @@ public class Svc
         if (IsDev)
             Data.GameData.Options.PanicOnSheetChecksumMismatch = false;
 
-        ItemDB = IsDev ? ItemDBM.Create() : ItemDBM.OpenOrCreate();
-        ItemLocations = ItemDBM.OpenMapOrCreate();
+        Items = ItemDBM.Open();
 
         Config = pi.GetPluginConfig() as Configuration ?? new Configuration();
         Plugin = plugin;
@@ -64,8 +63,7 @@ public class Svc
     public static void OnDispose()
     {
         Config.Save();
-        ItemDBM.Save(ItemDB);
-        ItemDBM.Save(ItemLocations);
+        ItemDBM.Save(Items);
     }
 
     public static ExcelSheet<T> ExcelSheet<T>() where T : struct, IExcelRow<T> => Data.Excel.GetSheet<T>();

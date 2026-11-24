@@ -3,12 +3,9 @@ using Dalamud.Game.ClientState.Conditions;
 using Dalamud.Plugin.Ipc;
 using FFXIVClientStructs.FFXIV.Client.Game;
 using Lumina.Excel.Sheets;
-using System.Collections.Generic;
 using System.IO;
-using System.Linq;
-using System.Numerics;
 using System.Reflection;
-using System.Threading.Tasks;
+using System.Text.Json;
 using xgather.Utils;
 
 namespace xgather.Tasks.Gather;
@@ -47,7 +44,7 @@ internal class MoonGel : AutoTask
     {
         var resource = Assembly.GetExecutingAssembly().GetManifestResourceStream("xgather.resources.autohookPresets.json") ?? throw new InvalidDataException("AH presets file is not found, can't fish");
 
-        _ahPresets = Json.Deserialize<Dictionary<string, string>>(resource);
+        _ahPresets = JsonSerializer.Deserialize<Dictionary<string, string>>(resource)!;
     }
 
     protected override async Task Execute()

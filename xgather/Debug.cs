@@ -1,8 +1,4 @@
 using Dalamud.Bindings.ImGui;
-using Dalamud.Hooking;
-using FFXIVClientStructs.FFXIV.Client.Game;
-using System;
-using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Threading;
 using xgather.Tasks;
@@ -25,7 +21,7 @@ public unsafe class Debug : IDisposable
     //private readonly Hook<ActionManager.Delegates.GetActionInRangeOrLoS> _getLosHook;
     //private readonly Hook<CanUseAction2Delegate> _canUse2Hook;
     //private readonly Hook<CanUseGatheringActionDelegate> _canUseGatheringHook;
-    private readonly Hook<GameMain.Delegates.ExecuteCommand> _executeCommandHook;
+    //private readonly Hook<GameMain.Delegates.ExecuteCommand> _executeCommandHook;
 
     //private delegate GameObject* ResolveTargetDelegate(ActionManager* thisPtr, uint spellId, byte* actionRow, ulong targetId);
     //private delegate char CanUseAction2Delegate(uint spellId, byte* actionRow, GameObject* target);
@@ -43,7 +39,7 @@ public unsafe class Debug : IDisposable
 
     public Debug()
     {
-        baseAddress = Process.GetCurrentProcess().MainModule!.BaseAddress;
+        //baseAddress = Process.GetCurrentProcess().MainModule!.BaseAddress;
 
         //_executeCommandHook = Svc.Hook.HookFromAddress<GameMain.Delegates.ExecuteCommand>(GameMain.Addresses.ExecuteCommand.Value, ExecuteCommandDetour);
         //_executeCommandHook.Enable();
@@ -94,11 +90,11 @@ public unsafe class Debug : IDisposable
         //ShowVt((void*)vt, "content director");
     }
 
-    [return: MarshalAs(UnmanagedType.U1)]
-    private unsafe bool ExecuteCommandDetour(int command, int param1, int param2, int param3, int param4)
-    {
-        return _executeCommandHook.Original(command, param1, param2, param3, param4);
-    }
+    //[return: MarshalAs(UnmanagedType.U1)]
+    //private unsafe bool ExecuteCommandDetour(int command, int param1, int param2, int param3, int param4)
+    //{
+    //    return _executeCommandHook.Original(command, param1, param2, param3, param4);
+    //}
 
     public void Dispose()
     {

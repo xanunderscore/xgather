@@ -3,4 +3,7 @@
     <ItemGroup>
         <EmbeddedResource Include="resources/*.json" />
     </ItemGroup>
+    <ItemGroup>
+      <PackageReference Include="Pictomancy" Version="1.0.10" />
+    </ItemGroup>
 </Project>

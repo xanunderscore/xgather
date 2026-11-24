@@ -1,9 +1,6 @@
 using Dalamud.Game.ClientState.Conditions;
 using FFXIVClientStructs.FFXIV.Client.UI;
 using FFXIVClientStructs.FFXIV.Client.UI.Agent;
-using System;
-using System.Numerics;
-using System.Threading.Tasks;
 using xgather.Utils;
 
 namespace xgather.Tasks.Gather;
@@ -34,6 +31,27 @@ public abstract class GatherBase : AutoTask
             ErrorIf(mk.MapMarker.IconId == 0, "No valid map marker found");
             return new Vector2(mk.MapMarker.X, mk.MapMarker.Y) / 16f * map->CurrentMapSizeFactorFloat;
         }
+    }
+
+    protected async Task MoveToPointInThisZone(Vector3 nodePosition, bool isFish = false)
+    {
+        var flying = Svc.Condition.Any(ConditionFlag.InFlight, ConditionFlag.Diving);
+
+        Vector3 groundPoint;
+        var tolerance = 3.5f;
+        if (isFish || !Svc.Condition[ConditionFlag.InFlight])
+            groundPoint = nodePosition;
+        else
+        {
+            groundPoint = await PointOnFloor(nodePosition, 3.5f);
+            tolerance = 1;
+        }
+
+        var mount = groundPoint.DistanceFromPlayer() > 20;
+
+        await MoveTo(groundPoint, tolerance, mount: mount, fly: groundPoint.DistanceFromPlayer() > 40 || flying, dismount: mount || Svc.Condition[ConditionFlag.Mounted]);
+
+        await MoveTo(nodePosition, 3.5f);
     }
 
     protected async Task DoTimedGather(uint itemId) => await DoTimedGather(() => itemId);

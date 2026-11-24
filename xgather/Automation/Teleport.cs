@@ -1,9 +1,6 @@
 using Dalamud.Game.ClientState.Conditions;
 using FFXIVClientStructs.FFXIV.Client.Game.UI;
-using System.Numerics;
-using System.Threading.Tasks;
 using xgather.GameData;
-using xgather.Utils;
 
 namespace xgather;
 
@@ -41,7 +38,7 @@ public abstract partial class AutoTask
         await WaitFlipflop(() => Svc.Condition[ConditionFlag.BetweenAreas], "Teleport");
     }
 
-    private async Task TeleportToDiadem()
+    protected async Task TeleportToDiadem()
     {
         await TeleportToFoundation();
         await TeleportToFirmament();
@@ -83,6 +80,9 @@ public abstract partial class AutoTask
 
         using var scope = BeginScope("Diadem");
 
+        if (Svc.Player?.ClassJob is { RowId: not (16 or 17 or 18) })
+            await ChangeClass(GatherClass.FSH);
+
         await MoveTo(new(-18.6f, -16, 139), 6);
 
         await InteractWith(0xFBE0E);
@@ -90,13 +90,13 @@ public abstract partial class AutoTask
         await WaitSelectString("custom/006/CtsHwdSkyIsland_00636", "TEXT_CTSHWDSKYISLAND_00636_MENU_001");
         await WaitSelectYes();
 
-        await WaitAddon("ContentsFinderConfirm");
+        var addon = await WaitAddon("ContentsFinderConfirm");
 
         unsafe
         {
-            Util.GetAddonByName("ContentsFinderConfirm")->FireCallbackInt(8);
+            addon.Value->FireCallbackInt(8);
         }
 
-        await WaitFlipflop(() => Svc.Condition[ConditionFlag.BetweenAreas], "Diadem");
+        await WaitFlipflop(() => Svc.Condition[ConditionFlag.OccupiedInCutSceneEvent], "EnterDiadem");
     }
 }
