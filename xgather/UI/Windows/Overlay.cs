@@ -49,6 +49,7 @@ public class Overlay : Window
             if (ImGui.Button("Stop"))
                 _auto.Stop();
         DrawDebug();
+        ImGui.Checkbox("Draw node debugger", ref Plugin.NodeDebugger);
     }
 
     private void DrawDebug()

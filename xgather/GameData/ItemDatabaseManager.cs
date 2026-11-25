@@ -42,6 +42,10 @@ internal class ItemDatabaseManager
             db.ReadPositions(new(PositionsFile));
         }
         catch (FileNotFoundException) { }
+        catch (JsonException ex)
+        {
+            Svc.Log.Warning(ex, "Unable to read positions database");
+        }
 
         db.Initialize();
         return db;

@@ -68,13 +68,13 @@ public class Diadem : GatherBase
 
             var point = await LookForMatchingNode(await FindNextNodeId(loop.BaseId));
 
-            await MoveToPointInThisZone(point.Position);
+            await MoveToObject(point);
 
             LastInteractedPoint = point.BaseId;
             LastLoopBase = loop.BaseId;
 
             Util.InteractWithObject(point);
-            Svc.Items.Record(point);
+            Svc.Items.Record(point, Svc.Player!.Position);
 
             await DoGather();
             await WaitWhile(() => Svc.Condition[ConditionFlag.Unknown85], "...");
@@ -139,9 +139,9 @@ public class Diadem : GatherBase
                 return await LookForMatchingNode([.. ids.Except([despawned.BaseId])]);
         }
 
-        if (Svc.Items.Positions.TryGetValue(ids[0], out var locations) && locations.Count > 0)
+        if (Svc.Items.LookupPosition(ids[0], out var locations))
         {
-            await MoveTo(locations.First().Node, 30, true, true);
+            await MoveTo(locations.First().World, 30, true, true);
 
             switch (search())
             {
@@ -170,11 +170,13 @@ public class Diadem : GatherBase
 
     public override void DrawDebug()
     {
-        if (_selected.Item == 0)
-            return;
+        var (quant, id) = Items.Max;
 
-        ImGui.Text($"Next: gathering x{_selected.Quant} {Util.ItemName(_selected.Item)}");
-        var @base = Other.DiademLoops[_index].BaseId;
-        ImGui.Text($"Best nodes: {@base:X} -> {@base + 7:X}");
+        ImGui.Text($"Next: gathering x{quant} {Util.ItemName(id)}");
+        if (_index >= 0)
+        {
+            var @base = Other.DiademLoops[_index].BaseId;
+            ImGui.Text($"Best nodes: {@base:X} -> {@base + 7:X}");
+        }
     }
 }

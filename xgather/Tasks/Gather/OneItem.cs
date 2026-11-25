@@ -58,7 +58,7 @@ public class OneItem : GatherBase
 
         var point = await FindPoint(gpBase);
 
-        await MoveToPointInThisZone(point.Position, gpBase.Class == GatherClass.FSH);
+        await MoveCloseToPoint(point.Position, gpBase.Class == GatherClass.FSH);
 
         await DoGather(point);
     }
@@ -108,7 +108,10 @@ public class OneItem : GatherBase
 
         _lastPoint = obj.Position;
         if (!Svc.Condition[ConditionFlag.Unknown85])
+        {
+            Svc.Items.Record(obj, Svc.Player!.Position);
             Util.InteractWithObject(obj);
+        }
 
         if (IsFishing)
             await DoSpearfish();

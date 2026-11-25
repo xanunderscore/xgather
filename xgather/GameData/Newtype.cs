@@ -6,38 +6,43 @@ using System.Text.Json.Serialization;
 namespace xgather.GameData;
 
 [JsonConverter(typeof(NewtypeConverter<BaseId>))]
-public readonly record struct BaseId(uint Id)
+public readonly record struct BaseId(uint Id) : IFormattable
 {
     public static implicit operator BaseId(uint id) => new(id);
     public override string ToString() => Id.ToString();
+    public string ToString(string? format, IFormatProvider? formatProvider) => Id.ToString(format, formatProvider);
 }
 
 [JsonConverter(typeof(NewtypeConverter<ItemId>))]
-public readonly record struct ItemId(uint Id)
+public readonly record struct ItemId(uint Id) : IFormattable
 {
     public static implicit operator ItemId(uint id) => new(id);
     public override string ToString() => Id.ToString();
+    public string ToString(string? format, IFormatProvider? formatProvider) => Id.ToString(format, formatProvider);
 }
 
 [JsonConverter(typeof(NewtypeConverter<GroupId>))]
-public readonly record struct GroupId(uint Id)
+public readonly record struct GroupId(uint Id) : IFormattable
 {
     public static implicit operator GroupId(uint id) => new(id);
     public override string ToString() => Id.ToString();
+    public string ToString(string? format, IFormatProvider? formatProvider) => Id.ToString(format, formatProvider);
 }
 
 [JsonConverter(typeof(NewtypeConverter<LayoutId>))]
-public readonly record struct LayoutId(uint Id)
+public readonly record struct LayoutId(uint Id) : IFormattable
 {
     public static implicit operator LayoutId(uint id) => new(id);
     public override string ToString() => Id.ToString();
+    public string ToString(string? format, IFormatProvider? formatProvider) => Id.ToString(format, formatProvider);
 }
 
 [JsonConverter(typeof(NewtypeConverter<NameId>))]
-public readonly record struct NameId(uint Id)
+public readonly record struct NameId(uint Id) : IFormattable
 {
     public static implicit operator NameId(uint id) => new(id);
     public override string ToString() => Id.ToString();
+    public string ToString(string? format, IFormatProvider? formatProvider) => Id.ToString(format, formatProvider);
 }
 
 internal class NewtypeConverter<T> : JsonConverter<T> where T : unmanaged

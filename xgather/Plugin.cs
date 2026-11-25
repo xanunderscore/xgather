@@ -11,6 +11,7 @@ using Dalamud.Interface.Windowing;
 using Dalamud.Plugin;
 using Dalamud.Plugin.Ipc.Exceptions;
 using Dalamud.Plugin.Services;
+using FFXIVClientStructs.FFXIV.Client.Game;
 using Lumina.Excel.Sheets;
 using Pictomancy;
 using System.Text.Json;
@@ -36,12 +37,14 @@ public sealed class Plugin : IDalamudPlugin
     public bool RecordMode { get; set; } = false;
     private readonly Debug? Debug;
 
-    private PctContext pctContext;
+    public static bool NodeDebugger = false;
+
+    private readonly PctContext _pctContext;
 
     public Plugin(IDalamudPluginInterface pluginInterface, ICommandManager commandManager)
     {
         Svc.Init(this, pluginInterface);
-        pctContext = PctService.Initialize(pluginInterface);
+        _pctContext = PctService.Initialize(pluginInterface);
 
         _auto = new();
 
@@ -63,7 +66,7 @@ public sealed class Plugin : IDalamudPlugin
         Svc.Framework.Update += Tick;
     }
 
-    public static readonly JsonSerializerOptions JsonOpts = new() { IncludeFields = true };
+    public static readonly JsonSerializerOptions JsonOpts = new() { IncludeFields = true, IndentSize = 2, WriteIndented = true };
 
     public void Dispose()
     {
@@ -81,7 +84,7 @@ public sealed class Plugin : IDalamudPlugin
         Svc.CommandManager.RemoveHandler("/xgatherfish");
         Svc.Framework.Update -= Tick;
         Svc.PluginInterface.UiBuilder.Draw -= DrawUI;
-        pctContext.Dispose();
+        _pctContext.Dispose();
         Debug?.Dispose();
         _auto.Dispose();
     }
@@ -187,7 +190,9 @@ public sealed class Plugin : IDalamudPlugin
     {
         WindowSystem.Draw();
 
-        /*
+        if (!NodeDebugger)
+            return;
+
         if (Svc.ObjectTable.LocalPlayer is not { } player)
             return;
 
@@ -207,7 +212,6 @@ public sealed class Plugin : IDalamudPlugin
                 drawList.AddText(item.Position + new Vector3(0, 0.1f, 0), 0xFFFFFFFF, item.BaseId.ToString("X"), 2);
             }
         }
-        */
     }
 
     private unsafe void Tick(IFramework framework)
@@ -219,5 +223,8 @@ public sealed class Plugin : IDalamudPlugin
                 )
             )
                 Svc.Items.Record(obj);
+
+        var wtm = WeatherManager.Instance();
+        var wt = wtm->GetCurrentWeather();
     }
 }

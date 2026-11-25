@@ -34,6 +34,7 @@ public class Svc
     public static Configuration Config { get; private set; }
     private static ItemDatabaseManager ItemDBM;
     public static ItemDatabase Items { get; private set; }
+    public static void Save(ItemDatabase db) => ItemDBM.Save(db);
 #nullable enable
 
     public static IPlayerCharacter? Player => ObjectTable.LocalPlayer;
@@ -69,5 +70,5 @@ public class Svc
     public static ExcelSheet<T> ExcelSheet<T>() where T : struct, IExcelRow<T> => Data.Excel.GetSheet<T>();
     public static SubrowExcelSheet<T> SubrowExcelSheet<T>() where T : struct, IExcelSubrow<T> => Data.Excel.GetSubrowSheet<T>();
     public static T? ExcelRowMaybe<T>(uint id) where T : struct, IExcelRow<T> => Data.Excel.GetSheet<T>().TryGetRow(id, out var row) ? row : null;
-    public static T ExcelRow<T>(uint id) where T : struct, IExcelRow<T> => ExcelRowMaybe<T>(id) ?? throw new System.Exception($"no {typeof(T)} with id {id}");
+    public static T ExcelRow<T>(uint id) where T : struct, IExcelRow<T> => ExcelRowMaybe<T>(id) ?? throw new Exception($"no {typeof(T)} with id {id}");
 }

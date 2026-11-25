@@ -1,4 +1,5 @@
 using Dalamud.Game.ClientState.Conditions;
+using Dalamud.Game.ClientState.Objects.Types;
 using FFXIVClientStructs.FFXIV.Client.UI;
 using FFXIVClientStructs.FFXIV.Client.UI.Agent;
 using xgather.Utils;
@@ -33,10 +34,8 @@ public abstract class GatherBase : AutoTask
         }
     }
 
-    protected async Task MoveToPointInThisZone(Vector3 nodePosition, bool isFish = false)
+    protected async Task MoveCloseToPoint(Vector3 nodePosition, bool isFish = false)
     {
-        var flying = Svc.Condition.Any(ConditionFlag.InFlight, ConditionFlag.Diving);
-
         Vector3 groundPoint;
         var tolerance = 3.5f;
         if (isFish || !Svc.Condition[ConditionFlag.InFlight])
@@ -47,11 +46,29 @@ public abstract class GatherBase : AutoTask
             tolerance = 1;
         }
 
+        await MoveExactlyToPoint(groundPoint, tolerance);
+
+        await MoveTo(nodePosition, 3.5f);
+    }
+
+    protected async Task MoveExactlyToPoint(Vector3 groundPoint, float tolerance = 1)
+    {
+        var flying = Svc.Condition.Any(ConditionFlag.InFlight, ConditionFlag.Diving);
+
         var mount = groundPoint.DistanceFromPlayer() > 20;
 
         await MoveTo(groundPoint, tolerance, mount: mount, fly: groundPoint.DistanceFromPlayer() > 40 || flying, dismount: mount || Svc.Condition[ConditionFlag.Mounted]);
+    }
 
-        await MoveTo(nodePosition, 3.5f);
+    protected async Task MoveToObject(IGameObject obj, bool isFish = false)
+    {
+        if (Svc.Items.LookupPosition(obj, out var floorPos))
+        {
+            await MoveExactlyToPoint(floorPos);
+            await MoveDirectlyTo(obj.Position, 3);
+        }
+        else
+            await MoveCloseToPoint(obj.Position, isFish);
     }
 
     protected async Task DoTimedGather(uint itemId) => await DoTimedGather(() => itemId);
@@ -59,8 +76,6 @@ public abstract class GatherBase : AutoTask
     protected async Task DoTimedGather(Func<uint> getItem)
     {
         await WaitWhile(() => !Util.IsGatheringAddonReady(), "GatherStart");
-
-        var iid = getItem();
 
         var iters = 0;
         while (Svc.Condition[ConditionFlag.Gathering])
@@ -79,7 +94,7 @@ public abstract class GatherBase : AutoTask
             var aid = act.GetActionID();
             Log($"time to use action {aid}");
             if (aid < 0)
-                Util.GatheringSelectItem(iid);
+                Util.GatheringSelectItem(getItem());
             else
                 Util.UseAction((uint)aid, 0xE0000000);
             await WaitFlipflop(() => Svc.Condition[ConditionFlag.ExecutingGatheringAction], "Gather");

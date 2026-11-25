@@ -112,7 +112,8 @@ public abstract partial class AutoTask
     {
         await WaitNavmesh();
         var adj = destination - (Vector3.Normalize(destination - (Svc.Player?.Position ?? default)) * radius);
-        var point = IPCHelper.PointOnFloor(adj with { Y = 1024 }, unlandable, radius);
+        var point = IPCHelper.PointOnFloor(adj with { Y = destination.Y + 10 }, unlandable, radius)
+            ?? IPCHelper.PointOnFloor(adj with { Y = 1024 }, unlandable, radius);
         ErrorIf(point == null, $"Unable to find point near {destination}");
         return point.Value;
     }

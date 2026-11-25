@@ -8,10 +8,9 @@ namespace xgather.GameData;
 public class ItemDatabase
 {
     public IReadOnlyDictionary<GroupId, GatheringPointBase> Groups => _groups;
-    public IReadOnlyDictionary<BaseId, HashSet<NodeLocation>> Positions => _positions;
 
     private Dictionary<GroupId, GatheringPointBase> _groups = [];
-    private Dictionary<BaseId, HashSet<NodeLocation>> _positions = [];
+    private Dictionary<BaseId, Dictionary<NodeKey, Vector3?>> _positions = [];
 
     public readonly Dictionary<ItemId, HashSet<GroupId>> ItemIdGroupLookup = [];
     public readonly Dictionary<NameId, List<IslandGatherPoint>> IslandNodesByNameId = [];
@@ -125,13 +124,51 @@ public class ItemDatabase
         }
     }
 
+    public bool LookupPosition(uint baseId, out List<NodePosition> positions)
+    {
+        positions = [];
+
+        if (_positions.TryGetValue(baseId, out var values))
+        {
+            positions.AddRange(values.Select(v => new NodePosition(new(v.Key.X, v.Key.Y, v.Key.Z), v.Value)));
+            return values.Count > 0;
+        }
+
+        return false;
+    }
+
+    public bool LookupPosition(IGameObject obj, out Vector3 floorPos)
+    {
+        floorPos = default;
+
+        if (_positions.TryGetValue(obj.BaseId, out var values))
+        {
+            if (values.TryGetValue(new NodeKey(obj.BaseId, obj.Position), out var res) && res.HasValue)
+            {
+                floorPos = res.Value;
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     public void Record(IGameObject obj)
     {
         if (!_positions.TryGetValue(obj.BaseId, out var set))
             set = _positions[obj.BaseId] = [];
 
-        if (set.Add(new(obj.BaseId, obj.Position, null)))
+        if (set.TryAdd(new(obj.BaseId, obj.Position), null))
             Svc.Log.Debug($"Found {obj.BaseId:X} at {Util.ShowV3(obj.Position)}");
+    }
+
+    public void Record(IGameObject obj, Vector3 floorPos)
+    {
+        Record(obj);
+
+        _positions[obj.BaseId][new(obj.BaseId, obj.Position)] = floorPos;
+
+        Svc.Save(this);
     }
 
     internal void ReadItems(FileInfo file)
@@ -143,7 +180,7 @@ public class ItemDatabase
     internal void ReadPositions(FileInfo file)
     {
         using var stream = file.OpenRead();
-        _positions = JsonSerializer.Deserialize<Dictionary<BaseId, HashSet<NodeLocation>>>(stream, Plugin.JsonOpts) ?? throw new ArgumentException("Unable to deserialize positions");
+        _positions = JsonSerializer.Deserialize<Dictionary<BaseId, Dictionary<NodeKey, Vector3?>>>(stream, Plugin.JsonOpts) ?? throw new ArgumentException("Unable to deserialize positions");
     }
 
     internal void SaveItems(FileInfo file)
@@ -155,6 +192,6 @@ public class ItemDatabase
     internal void SavePositions(FileInfo file)
     {
         using var stream = File.Create(file.FullName);
-        JsonSerializer.Serialize(stream, Positions, Plugin.JsonOpts);
+        JsonSerializer.Serialize(stream, _positions, Plugin.JsonOpts);
     }
 }
