@@ -77,4 +77,16 @@ public static class Other
         (0x841C, "Lush Vegetation Patch", [32005, 32015, 32026, 32035, 29934, 31306]),
         (0x8424, "Mature Tree", [32011, 32019, 32028, 32039, 29938, 31310]),
     ];
+
+    public static readonly Dictionary<byte, List<uint>> WeatherItems = new()
+    {
+        // flare
+        [133] = [29946, 31318, 32047],
+        // dust
+        [134] = [29945, 31317, 32046],
+        // levin
+        [135] = [29947, 31319, 32048],
+        // tempest
+        [136] = [29944, 31316, 32045]
+    };
 }

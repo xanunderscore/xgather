@@ -4,6 +4,7 @@ global using System.Collections.Generic;
 global using System.Linq;
 global using System.Numerics;
 global using System.Threading.Tasks;
+using Dalamud.Bindings.ImGui;
 using Dalamud.Game.Command;
 using Dalamud.Game.Text.SeStringHandling;
 using Dalamud.Game.Text.SeStringHandling.Payloads;
@@ -12,6 +13,8 @@ using Dalamud.Plugin;
 using Dalamud.Plugin.Ipc.Exceptions;
 using Dalamud.Plugin.Services;
 using FFXIVClientStructs.FFXIV.Client.Game;
+using FFXIVClientStructs.FFXIV.Client.System.Input;
+using FFXIVClientStructs.FFXIV.Client.UI;
 using Lumina.Excel.Sheets;
 using Pictomancy;
 using System.Text.Json;
@@ -23,9 +26,13 @@ using xgather.UI.Windows;
 
 namespace xgather;
 
+public readonly record struct WeatherChangedArgs(int OldWeather, int NewWeather);
+
 public sealed class Plugin : IDalamudPlugin
 {
     public string Name => "xgather";
+
+    public static event EventHandler<WeatherChangedArgs> OnWeatherChange = delegate { };
 
     public WindowSystem WindowSystem = new("xgather");
 
@@ -37,7 +44,7 @@ public sealed class Plugin : IDalamudPlugin
     public bool RecordMode { get; set; } = false;
     private readonly Debug? Debug;
 
-    public static bool NodeDebugger = false;
+    public static bool NodeDebugger = true;
 
     private readonly PctContext _pctContext;
 
@@ -196,6 +203,15 @@ public sealed class Plugin : IDalamudPlugin
         if (Svc.ObjectTable.LocalPlayer is not { } player)
             return;
 
+        var mousePos = ImGui.GetMousePos();
+        var shift = ImGui.GetIO().KeyShift;
+
+        MouseButtonFlags buttons;
+        unsafe
+        {
+            buttons = UIInputData.Instance()->UIFilteredCursorInputs.MouseButtonHeldFlags;
+        }
+
         using (var drawList = PctService.Draw())
         {
             if (drawList == null)
@@ -203,16 +219,41 @@ public sealed class Plugin : IDalamudPlugin
 
             foreach (var item in Svc.ObjectTable.Where(t => t.ObjectKind == Dalamud.Game.ClientState.Objects.Enums.ObjectKind.GatheringPoint))
             {
-                drawList.AddLine(player.Position, item.Position, 0, 0xFF0000FF, p: new()
-                {
-                    OccludedAlpha = 1
-                });
+                var isHovered = Svc.GameGui.WorldToScreen(item.Position, out var sp) && (sp - mousePos).Length() < 100;
 
-                drawList.AddText(item.Position, 0xFF000000, item.BaseId.ToString("X"), 2);
-                drawList.AddText(item.Position + new Vector3(0, 0.1f, 0), 0xFFFFFFFF, item.BaseId.ToString("X"), 2);
+                drawList.AddCircle(item.Position, 0.5f, 0xFF573BEA, thickness: isHovered ? 10 : 2);
+                drawList.AddCircleFilled(item.Position, 0.5f, 0x80573BEA);
+
+                if (isHovered)
+                {
+                    ImGui.GetWindowDrawList().AddText(sp + new Vector2(0, 20), 0xFFFFFFFF, "Shift + RMB: forget node\nShift + LMB: set floor position for this node");
+
+                    if (shift && buttons.HasFlag(MouseButtonFlags.RBUTTON))
+                        Svc.Items.Forget(item);
+                    if (shift && buttons.HasFlag(MouseButtonFlags.LBUTTON) && Svc.Player is { Position: var me })
+                        Svc.Items.Record(item, me, force: true);
+                }
+
+                if (Svc.Items.LookupPosition(item, out var floor))
+                {
+                    isHovered = Svc.GameGui.WorldToScreen(floor, out sp) && (sp - mousePos).Length() < 100;
+
+                    drawList.AddCircle(floor, 0.5f, 0xFF8FB62E, thickness: isHovered ? 10 : 2);
+                    drawList.AddCircleFilled(floor, 0.5f, 0x808FB62E);
+                    drawList.AddLine(floor, item.Position, 0, 0xFF573BEA);
+
+                    if (isHovered)
+                    {
+                        ImGui.GetWindowDrawList().AddText(sp + new Vector2(0, 20), 0xFFFFFFFF, $"Shift + RMB: forget floor position");
+                        if (shift && buttons.HasFlag(MouseButtonFlags.RBUTTON))
+                            Svc.Items.ClearFloor(item);
+                    }
+                }
             }
         }
     }
+
+    private byte LastFrameWeather;
 
     private unsafe void Tick(IFramework framework)
     {
@@ -226,5 +267,10 @@ public sealed class Plugin : IDalamudPlugin
 
         var wtm = WeatherManager.Instance();
         var wt = wtm->GetCurrentWeather();
+        if (LastFrameWeather != wt)
+        {
+            OnWeatherChange.Invoke(this, new(LastFrameWeather, wt));
+            LastFrameWeather = wt;
+        }
     }
 }

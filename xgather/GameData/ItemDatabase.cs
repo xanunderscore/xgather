@@ -162,13 +162,28 @@ public class ItemDatabase
             Svc.Log.Debug($"Found {obj.BaseId:X} at {Util.ShowV3(obj.Position)}");
     }
 
-    public void Record(IGameObject obj, Vector3 floorPos)
+    public void Record(IGameObject obj, Vector3 floorPos, bool force = false)
     {
         Record(obj);
 
-        _positions[obj.BaseId][new(obj.BaseId, obj.Position)] = floorPos;
+        if (force)
+            _positions[obj.BaseId][new(obj.BaseId, obj.Position)] = floorPos;
+        else
+            _positions[obj.BaseId][new(obj.BaseId, obj.Position)] ??= floorPos;
 
         Svc.Save(this);
+    }
+
+    public void Forget(IGameObject obj)
+    {
+        if (_positions.TryGetValue(obj.BaseId, out var set))
+            set.Remove(new(obj.BaseId, obj.Position));
+    }
+
+    public void ClearFloor(IGameObject obj)
+    {
+        if (_positions.TryGetValue(obj.BaseId, out var values))
+            values.Remove(new NodeKey(obj.BaseId, obj.Position));
     }
 
     internal void ReadItems(FileInfo file)

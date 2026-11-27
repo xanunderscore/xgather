@@ -46,12 +46,12 @@ internal class ItemSearch(Automation auto, string initialSearchText)
 
     private void ItemRow(uint rowId, uint iconId, Lumina.Text.ReadOnly.ReadOnlySeString name, List<GameData.GatheringPointBase> routes)
     {
-        if (!name.ToString().Contains(_searchText, System.StringComparison.InvariantCultureIgnoreCase))
+        if (!name.ToString().Contains(_searchText, StringComparison.InvariantCultureIgnoreCase))
             return;
 
         ImGui.TableNextRow();
         ImGui.TableNextColumn();
-        Helpers.DrawItem(iconId, name.ToString());
+        Helpers.DrawItem(iconId, $"{rowId} {name}");
 
         ImGui.TableNextColumn();
         ImGui.Text(string.Join(", ", routes.Select(r => r.Label)));

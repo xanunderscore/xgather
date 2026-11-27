@@ -51,7 +51,7 @@ public abstract class GatherBase : AutoTask
         await MoveTo(nodePosition, 3.5f);
     }
 
-    protected async Task MoveExactlyToPoint(Vector3 groundPoint, float tolerance = 1)
+    protected async Task MoveExactlyToPoint(Vector3 groundPoint, float tolerance = 0.3f)
     {
         var flying = Svc.Condition.Any(ConditionFlag.InFlight, ConditionFlag.Diving);
 

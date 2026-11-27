@@ -58,7 +58,7 @@ public class OneItem : GatherBase
 
         var point = await FindPoint(gpBase);
 
-        await MoveCloseToPoint(point.Position, gpBase.Class == GatherClass.FSH);
+        await MoveToObject(point, gpBase.Class == GatherClass.FSH);
 
         await DoGather(point);
     }
