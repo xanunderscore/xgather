@@ -221,6 +221,7 @@ public sealed class Plugin : IDalamudPlugin
             {
                 var isHovered = Svc.GameGui.WorldToScreen(item.Position, out var sp) && (sp - mousePos).Length() < 100;
 
+                //drawList.AddText(item.Position, 0xFFFFFFFF, item.BaseId.ToString("X"), 2);
                 drawList.AddCircle(item.Position, 0.5f, 0xFF573BEA, thickness: isHovered ? 10 : 2);
                 drawList.AddCircleFilled(item.Position, 0.5f, 0x80573BEA);
 

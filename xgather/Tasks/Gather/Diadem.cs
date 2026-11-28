@@ -3,6 +3,7 @@ using Dalamud.Game.Chat;
 using Dalamud.Game.ClientState.Conditions;
 using Dalamud.Game.ClientState.Objects.Types;
 using FFXIVClientStructs.FFXIV.Client.Game;
+using FFXIVClientStructs.FFXIV.Client.Game.Event;
 using FFXIVClientStructs.FFXIV.Client.UI;
 using FFXIVClientStructs.FFXIV.Client.UI.Agent;
 using System.Data;
@@ -69,9 +70,6 @@ public class Diadem : GatherBase
         }
     }
 
-    private int _index = -1;
-    private (uint Quant, uint Item) _selected;
-
     private uint LastLoopBase;
     private uint LastInteractedPoint;
 
@@ -89,53 +87,53 @@ public class Diadem : GatherBase
         return (Items.Max, false);
     }
 
+    private bool NeedItems() => Items.Count > 0 || WeatherItems.Values.Any(v => v.Count > 0);
+
     protected override async Task Execute()
     {
-        if (Items.Count == 0)
-            return;
-
-        await TeleportToDiadem();
-
-        while (true)
+        while (NeedItems())
         {
+            await TeleportToDiadem();
             await Chug();
             await MassMurder();
 
-            (_selected, var weather) = GetBestItem();
+            var ((_, item), weather) = GetBestItem();
 
             if (weather)
-            {
-                await GatherTimed(_selected.Item, _selected.Quant);
-                continue;
-            }
-
-            _index = Other.DiademLoops.FindIndex(l => l.BonusItems.Contains(_selected.Item));
-            ErrorIf(_index < 0, $"No loop found containing {Util.ItemName(_selected.Item)}");
-
-            await ChangeClass(_index < 12 ? GatherClass.MIN : GatherClass.BTN);
-
-            var loop = Other.DiademLoops[_index];
-
-            var point = await LookForMatchingNode(await FindNextNodeId(loop.BaseId));
-
-            await MoveToObject(point);
-
-            LastInteractedPoint = point.BaseId;
-            LastLoopBase = loop.BaseId;
-
-            Util.InteractWithObject(point);
-            Svc.Items.Record(point, Svc.Player!.Position);
-
-            await DoGather();
-            await WaitWhile(() => Svc.Condition[ConditionFlag.Unknown85], "...");
+                await GatherTimed(item);
+            else if (item == 0)
+                using (BeginScope("WeatherWait"))
+                    await Task.Delay(30_000, CancelToken);
+            else
+                await GatherNormal(item);
         }
     }
 
-    private async Task<bool> GatherTimed(uint itemId, uint quantity)
+    private async Task GatherNormal(uint item)
     {
-        if (_thisWeatherNodeExpired)
-            return false;
+        var index = Other.DiademLoops.FindIndex(l => l.BonusItems.Contains(item));
+        ErrorIf(index < 0, $"No loop found containing {Util.ItemName(item)}");
 
+        await ChangeClass(index < 12 ? GatherClass.MIN : GatherClass.BTN);
+
+        var loop = Other.DiademLoops[index];
+
+        var point = await LookForMatchingNode(await FindNextNodeId(loop.BaseId));
+
+        await MoveToObject(point);
+
+        LastInteractedPoint = point.BaseId;
+        LastLoopBase = loop.BaseId;
+
+        Util.InteractWithObject(point);
+        Svc.Items.Record(point, Svc.Player!.Position);
+
+        await DoGather();
+        await WaitWhile(() => Svc.Condition[ConditionFlag.Unknown85], "...");
+    }
+
+    private async Task GatherTimed(uint itemId)
+    {
         using var _ = BeginScope("GatherTimed");
 
         var kl = Svc.Items.GetGatherPointGroupsForItem(itemId);
@@ -153,11 +151,10 @@ public class Diadem : GatherBase
                     foreach (var g in AgentMap.Instance()->MiniMapGatheringMarkers)
                         if (g.ShouldRender > 0)
                             goto cont;
-                }
-                if (DateTime.Now >= start.AddSeconds(25))
-                {
-                    _thisWeatherNodeExpired = true;
-                    return false;
+
+                    // weather changed while we were waiting
+                    if (WeatherManager.Instance()->GetCurrentWeather() == 15)
+                        return;
                 }
 
                 await NextFrame(10);
@@ -168,8 +165,11 @@ public class Diadem : GatherBase
         // task shouldn't trigger a failure when the node runs out
         // TODO: this actually is a manyitem situation
         await RunSubtask(new OneItem(itemId, 1));
-        _thisWeatherNodeExpired = true;
-        return true;
+
+        EventFramework.LeaveCurrentContent(true);
+
+        await WaitUntil(() => Svc.Condition[ConditionFlag.BetweenAreas], "LeaveStart");
+        await WaitWhile(Util.PlayerIsBusy, "LeaveFinish");
     }
 
     private async Task Chug()
@@ -209,7 +209,7 @@ public class Diadem : GatherBase
         }
 
         var bestItem = Items.Where(m => itemIds.Contains(m.ItemId)).OrderByDescending(m => m.Quantity).FirstOrNull();
-        return bestItem?.ItemId ?? itemIds.Where(i => i > 0).Last();
+        return bestItem?.ItemId ?? itemIds.Last(i => i > 0);
     }
 
     private async Task<uint[]> FindNextNodeId(uint baseIdLoopStart)
@@ -290,14 +290,12 @@ public class Diadem : GatherBase
 
     public override void DrawDebug()
     {
-        var ((quant, id), w) = GetBestItem();
+        var ((quant, id), _) = GetBestItem();
 
-        ImGui.Text($"Next: gathering x{quant} {Util.ItemName(id)}");
-        if (_index >= 0)
-        {
-            var @base = Other.DiademLoops[_index].BaseId;
-            ImGui.Text($"Best nodes: {@base:X} -> {@base + 7:X}");
-        }
+        if (quant > 0)
+            ImGui.Text($"Next: gathering x{quant} {Util.ItemName(id)}");
+        else
+            ImGui.Text("Waiting...");
 
         if (NextWeather == default)
             ImGui.Text($"Next weather in ???");

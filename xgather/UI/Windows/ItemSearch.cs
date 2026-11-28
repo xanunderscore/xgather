@@ -51,7 +51,7 @@ internal class ItemSearch(Automation auto, string initialSearchText)
 
         ImGui.TableNextRow();
         ImGui.TableNextColumn();
-        Helpers.DrawItem(iconId, $"{rowId} {name}");
+        Helpers.DrawItem(iconId, name.ToString());
 
         ImGui.TableNextColumn();
         ImGui.Text(string.Join(", ", routes.Select(r => r.Label)));

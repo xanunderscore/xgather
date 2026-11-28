@@ -10,10 +10,10 @@ public abstract partial class AutoTask
     {
         var currentZone = Svc.ClientState.TerritoryType;
         var goalZone = territoryId;
-        if (!force && (goalZone == currentZone || (goalZone == 901 && currentZone == 939)))
+        if (!force && goalZone == currentZone)
             return;
 
-        if (goalZone == 901)
+        if (goalZone == 939)
         {
             await TeleportToDiadem();
             return;
